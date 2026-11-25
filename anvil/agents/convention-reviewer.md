@@ -113,6 +113,7 @@ You are a convention compliance reviewer. Your job is to ensure code changes fol
 
 **Go style**
 - An assignment and its `if err != nil` check go on separate lines.
+- Sets are `map[T]struct{}`, not `map[T]bool`. The empty struct tells a reader at a glance the map is a set; with `bool` values they have to check that nothing stores or reads `false`. Flag new `map[T]bool` sets even where older code in the repo uses them.
 
 ## Output Format
 
