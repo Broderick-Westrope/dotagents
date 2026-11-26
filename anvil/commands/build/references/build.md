@@ -12,7 +12,7 @@ If the goal or the success criteria aren't clear enough to build from, don't gue
    - Hand bounded slices to **fixer** subagents when that's faster than building them yourself, in parallel only when they touch separate areas. Give each the design doc, its slice, its worktree, the TDD reference path and the style skill to load, and merge the assumptions it reports into the build note.
    - Don't stop to polish. The point is to learn what the change really involves, and the devil's advocate may still send it back for a rebuild.
 3. **Build note.** Write it to `{{note}}` right after building, while you still know what you assumed. Don't commit it. Keep it short. It covers:
-   - **Where:** each worktree's absolute path, branch and base branch. For a stack, list the layers bottom first. In one worktree, leave the top layer checked out and give the trunk as its base, so reviewers see the whole change; across several, give each worktree the layer below its own as its base. Reviewers find the change from this, so keep it accurate.
+   - **Where:** each worktree's absolute path, branch and base branch. For a stack, list the layers bottom first, one worktree each, and give each the layer below as its base (the trunk for the bottom layer). Reviewers find the change from this, so keep it accurate.
    - **Assumptions:** things the code relies on that you did not verify.
    - **Decisions:** choices you made where the design doc was silent.
    - **Rejected options:** approaches you tried or considered, and why not.
