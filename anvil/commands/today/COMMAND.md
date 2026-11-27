@@ -74,7 +74,7 @@ Size it to the mode: a full day gets up to three focus items, an afternoon one o
 - <merges, approvals, people's replies, Gertrude's runs on your work: only what changes a decision>
 
 ### Agent system (weekly review <date>)
-<only when the weekly review is new: its Do now items, then its Inbox items as `<item> -> <home>` and its topic proposals as `<proposal> -> agree?`, one line each and numbered so he can answer "do 1, move 2, agree 3"; omit the section otherwise>
+<only when the weekly review is new: its Do now items, then its Inbox items as `<item> -> <home>` and its topic proposals as `<proposal> -> agree?`, one line each and numbered so he can answer "do 1, move 2, agree 3"; an agreed topic proposal is carried out from its `## Detail` entry, as `~/dev/topics/README.md` § Shaping topics says; omit the section otherwise>
 
 ### Safe to ignore today
 <one line: N codeowner requests, N parked drafts, N ideas, named by group>
