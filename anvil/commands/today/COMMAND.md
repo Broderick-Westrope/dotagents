@@ -3,7 +3,7 @@ description: "Start-of-day brief: what changed while you were away, and the few 
 argument_hint: "[optional: how you're feeling, time you have, or anything already on your mind]"
 ---
 
-Brodie switches off outside work hours, so this brief is the bridge back in: it rebuilds where every thread stands from live state and picks the few things worth his day. It is read-only everywhere except `~/dev/topics/days/`: it changes no PR, ticket, Slack message or topic file, and it posts nothing; the one other write is the leftover-session sweep in step 5. Relative paths below are from `~/dev/topics`, the hub, whatever directory the session started in. Brodie's notes, if any: $ARGUMENTS
+Brodie switches off outside work hours, so this brief is the bridge back in: it rebuilds where every thread stands from live state and picks the few things worth his day. It is read-only everywhere except `~/dev/topics/days/`: it changes no PR, ticket, Slack message or topic file, and it posts nothing; the one other write is the background upkeep in step 5 (the leftover-session sweep and any topic health checks last night couldn't run). Relative paths below are from `~/dev/topics`, the hub, whatever directory the session started in. Brodie's notes, if any: $ARGUMENTS
 
 He works 9:00-17:00 Monday to Friday, Sydney time. Public holidays don't matter.
 
@@ -33,6 +33,7 @@ Run these in one message:
 - **Topic state:** for each topic in the index in `CLAUDE.md` that isn't marked dormant, done or reference only: its current state (`state.md` where the entry file points to one, else the entry file's § Current state) and its last two days of log entries. Topics with an open-work register get it read too: `agentic-pipeline/` has `in-flight.md` § Open PRs and § Designs, `ideas.md` § Short-term plan and `guidance.md`. Also `inbox.md`.
 - **Weekly review:** the newest `~/dev/topics/hub/reports/weekly-<date>.md`. Use it only if no earlier day file has shown it (`rg -l 'Weekly review shown: <date>' days/` finds nothing), so it surfaces once, in the first brief after it's written, even when Monday is skipped. Read just its `## Do now` (the first three items) and `## Inbox` sections.
 - **Leftover sessions:** `"<command dir>/../wrap/scripts/sweep" --dry-run`, which lists sessions nobody wrapped.
+- **Health checks:** `"<command dir>/../wrap/scripts/health-check" --dry-run`, which lists topics the nightly check didn't reach (usually because 1Password was locked).
 
 Done when every source has answered or failed; a failed source gets one line in the brief, not a retry loop.
 
@@ -118,6 +119,6 @@ A re-plan appends a `## Replan` section and leaves every earlier section as writ
 
 Commit only that file in the hub repo (`git -C ~/dev/topics add days/<file>`), subject `Plan <Day D Mon>`, or `Replan <Day D Mon>` on a re-plan. Then show Brodie the brief.
 
-If the dry run listed sessions to wrap, start `"<command dir>/../wrap/scripts/sweep"` with `run_in_background` and end the brief with one line: `Wrapping <n> leftover sessions in the background.` It notifies him when it's done.
+If either dry run listed anything, start one background job with `run_in_background` that runs `"<command dir>/../wrap/scripts/sweep"; "<command dir>/../wrap/scripts/health-check"` (sweep first, so the checks see its wrap-ups), and end the brief with one line: `Wrapping <n> leftover sessions and checking <m> topics in the background.` Leave out a half whose dry run listed nothing. Each notifies him when it's done.
 
 Done when the brief is shown and the day file is committed.

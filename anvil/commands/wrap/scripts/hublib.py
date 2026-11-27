@@ -1,4 +1,4 @@
-"""Shared helpers for /wrap, the nightly sweep and the weekly review.
+"""Shared helpers for /wrap, the leftover sweep, the nightly health checks and the weekly review.
 
 The hub is the folder holding wrap.md (the procedure every wrap follows), state/
 and reports/. Set WRAP_HUB to move it and WRAP_WRITABLE (colon-separated) to
@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -22,7 +23,8 @@ RUNS_DIR = STATE / "runs"
 LEDGER = STATE / "ledger.tsv"
 ANVIL_DB = HOME / ".local" / "share" / "anvil" / "anvil.db"
 WRAP_PROCEDURE = HUB / "wrap.md"
-REPORT_PREFIXES = ("Recorded ", "Nothing to record", "Weekly review:")
+HEALTH_PROCEDURE = HUB / "health-check.md"
+REPORT_PREFIXES = ("Recorded ", "Nothing to record", "Weekly review:", "Checked ", "Nothing to maintain")
 
 PATH_ENV = ":".join([
     str(HOME / ".local" / "bin"),
@@ -151,6 +153,25 @@ def wrap_status(code, report, heads_before):
     if report.startswith("Nothing to record") or repo_heads() != heads_before:
         return "ok"
     return "partial"
+
+
+def can_sign():
+    """Make a signed commit in a scratch repo; the 1Password SSH agent refuses while locked, as it is most nights."""
+    env = dict(os.environ, PATH=PATH_ENV)
+    with tempfile.TemporaryDirectory() as scratch:
+        try:
+            subprocess.run(["git", "init", "-q", scratch], env=env, capture_output=True, check=True, timeout=30)
+            tree = subprocess.run(
+                ["git", "-C", scratch, "hash-object", "-t", "tree", "--stdin"],
+                env=env, input="", capture_output=True, text=True, check=True, timeout=30,
+            ).stdout.strip()
+            subprocess.run(
+                ["git", "-C", scratch, "commit-tree", "-S", tree, "-m", "signing probe"],
+                env=env, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60,
+            )
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return False
+    return True
 
 
 def dismiss_recovery(session_id):

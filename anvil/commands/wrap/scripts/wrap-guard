@@ -3,6 +3,9 @@
 permission prompt. It acts only when HUB_WRAP is set (hublib sets it) and
 allows a short list of read and commit commands; everything else is denied,
 so an unattended run can't discard or move uncommitted work, post or push.
+Health checks (HUB_WRAP=health) may also `git rm` and `git mv` absolute paths
+inside the writable folders, without --force, which refuses files with
+uncommitted changes. Python scripts beside this guard may run in every mode.
 """
 
 import json
@@ -13,6 +16,8 @@ import sys
 
 READ_ONLY = {"rg", "grep", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "date", "echo", "printf", "pwd", "jq", "basename", "dirname", "test", "true"}
 GIT_OK = {"status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "grep", "add", "commit"}
+GIT_HEALTH = {"rm", "mv"}
+SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 GH_READ = {("pr", "view"), ("pr", "list"), ("pr", "diff"), ("pr", "checks"), ("issue", "view"), ("issue", "list"), ("run", "view"), ("run", "list")}
 OPERATORS = {"&&", "||", ";", "|", "&", ";;"}
 READISH = re.compile(r"(^|_|-)(get|list|search|read|query|find|aggregate|analyze|describe)")
@@ -38,6 +43,12 @@ def segment_ok(words):
     if head == "git":
         while len(rest) >= 2 and rest[0] in ("-C", "-c"):
             rest = rest[2:]
+        if rest and rest[0] in GIT_HEALTH and os.environ.get("HUB_WRAP") == "health":
+            options = [w for w in rest[1:] if w.startswith("-")]
+            paths = [w for w in rest[1:] if not w.startswith("-")]
+            if any(w in ("-f", "--force") or (not w.startswith("--") and "f" in w) for w in options):
+                return False
+            return bool(paths) and all(os.path.isabs(os.path.expanduser(w)) and writable(w) for w in paths)
         if not rest or rest[0] not in GIT_OK:
             return False
         if rest[0] == "add":
@@ -52,7 +63,10 @@ def segment_ok(words):
         writes = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
         return bool(rest) and rest[0] == "api" and not any(w.startswith(writes) for w in rest[1:])
     if head in ("python3", "python"):
-        return bool(rest) and rest[0].endswith("/mining-corrections/scripts/extract.py")
+        if not rest:
+            return False
+        script = os.path.realpath(os.path.expanduser(rest[0]))
+        return rest[0].endswith("/mining-corrections/scripts/extract.py") or (os.path.dirname(script) == SCRIPTS and script.endswith(".py"))
     return False
 
 
@@ -88,14 +102,20 @@ def check_bash(command):
             words.append(token)
 
 
-def check_path(path):
+def writable_roots():
+    return os.environ.get("WRAP_WRITABLE", "{0}/dev/topics:{0}/vaults/personal".format(os.path.expanduser("~")))
+
+
+def writable(path):
     path = os.path.normpath(os.path.abspath(os.path.expanduser(path)))
-    writable = os.environ.get("WRAP_WRITABLE", "{0}/dev/topics:{0}/vaults/personal".format(os.path.expanduser("~")))
-    roots = [r for r in writable.split(":") if r] + ["/tmp", "/private/tmp"]
+    roots = [r for r in writable_roots().split(":") if r] + ["/tmp", "/private/tmp"]
     ledger = os.path.expanduser(os.environ.get("CORRECTION_LEDGER", "~/.agents/correction-ledger.md"))
-    if path == ledger or any(path.startswith(os.path.normpath(r) + os.sep) for r in roots):
-        return
-    deny("editing {}, outside {}".format(path, writable))
+    return path == ledger or any(path.startswith(os.path.normpath(r) + os.sep) for r in roots)
+
+
+def check_path(path):
+    if not writable(path):
+        deny("editing {}, outside {}".format(path, writable_roots()))
 
 
 def main():

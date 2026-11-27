@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install what /wrap needs beyond the command itself: the wrap guard hook and the launchd jobs.
+"""Install what /wrap needs beyond the command itself: the wrap guard hook and the launchd jobs (weekly review, nightly health checks).
 
 Run it from the plugin checkout Anvil loads, since the hook and the jobs point at
 this script's own directory. Idempotent. It also removes the pre-plugin setup
@@ -28,6 +28,7 @@ AGENTS_DIR = hublib.HOME / "Library" / "LaunchAgents"
 
 JOBS = {
     "dev.brodie.hub.weekly": {"script": "weekly", "calendar": {"Weekday": 1, "Hour": 4, "Minute": 0}},
+    "dev.brodie.hub.health": {"script": "health-check", "calendar": {"Hour": 1, "Minute": 0}},
 }
 
 
@@ -114,7 +115,7 @@ def main():
             "Anvil doesn't use. Run install from the plugin checkout, or pass --force.".format(hublib.SCRIPTS)
         )
     hublib.ensure_dirs()
-    for script in ("wrap-launch", "sweep", "weekly", "install", "wrap-guard"):
+    for script in ("wrap-launch", "sweep", "weekly", "health-check", "install", "wrap-guard", "pr_states.py", "table_check.py"):
         (hublib.SCRIPTS / script).chmod(0o755)
     if not remove:
         message = remove_old_commands_link()

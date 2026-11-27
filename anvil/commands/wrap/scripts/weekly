@@ -22,9 +22,9 @@ WEEKLY_PROMPT = """This is Brodie's unattended weekly review; nobody answers que
 
 2. Wrap-up health. Read {ledger}: count wraps by mode and status over the last 7 days, list failures with their log files in {logs}, and read two or three of this week's wrap commits (`git log --grep '^wrap:' --since='7 days ago'` in the topic repos) to judge whether they recorded the right things in the right places.
 
-3. Hub health. For each topic in the index in {topics}/CLAUDE.md: entry-file size against the ~100-line budget in {topics}/README.md, and whether its index line still matches the folder (dormant, done, renamed). List folders in {topics} missing from the index. For each item in {topics}/inbox.md older than 7 days, propose a home.
+3. Hub health. For each topic in the index in {topics}/CLAUDE.md: entry-file size against the budget in {topics}/README.md (about 100 lines and 15KB), and whether its index line still matches the folder (dormant, done, renamed). List folders in {topics} missing from the index. For each item in {topics}/inbox.md older than 7 days, propose a home.
 
-4. Health checks due. For each topic that has a `.anvil/commands/health-check/` and isn't marked dormant, done or reference only in the index: find its last health check (the newest log heading containing "health check", e.g. `rg -n '^## .*health check' log/`) and count commits since then (`git log --oneline --since=<that date> | wc -l`). If it was more than 14 days ago, or 30 or more commits since, make it a Do now item: "Run `/health-check` in <topic>: <n> days and <m> commits since the last one." Don't run it yourself.
+4. Health checks. Topics are checked nightly by the `health-check` script, which logs to {logs}/health-<date>.log and records each run in {health_ledger}. Over the last 7 days, list topics whose latest run failed or was partial, and nights the log says it couldn't sign. Lift every `Decisions:` line from this week's health logs that the topic's files don't show as settled: the most valuable are Do now candidates, the rest go in Detail. Read one or two of this week's `health:` commits to judge whether the checks pruned the right things.
 
 Report format. Brodie doesn't read this file; his Monday `/today` brief shows only the first two sections, so they must stand alone, one line per item:
 - `## Do now`: at most three clear wins under an hour each, highest value first. Each names the exact file and the change (a skill or prompt rule, a hook, a CLAUDE.md trim, an index fix) so an agent could make it from that line alone.
@@ -45,6 +45,7 @@ def main():
         topics=hublib.HUB.parent,
         ledger=hublib.LEDGER,
         logs=hublib.LOGS,
+        health_ledger=hublib.STATE / "health.tsv",
     )
     if "--print" in sys.argv[1:]:
         print(prompt)

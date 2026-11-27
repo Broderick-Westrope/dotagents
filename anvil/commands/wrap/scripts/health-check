@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Nightly health checks: keep each active topic folder lean and current.
+
+For every topic folder (a git repo with an entry file under the topics hub)
+that has commits since its last check, runs the hub's health-check.md in a
+fresh non-interactive session, one topic at a time. A topic is checked at most
+once every MIN_INTERVAL, and topics with no new commits are skipped, so dormant
+ones cost nothing. The last check is the later of the topic's newest `health:`
+commit and its newest ok row in state/health.tsv (a check with nothing to
+change commits nothing).
+
+Its commits need the SSH signing agent, which 1Password locks overnight, so it
+first makes a signed probe commit. If that fails it changes nothing and exits;
+/today runs it instead.
+
+  health-check                run it
+  health-check --dry-run      list due topics, run nothing
+  health-check --topic NAME   check one topic now, due or not
+"""
+
+import argparse
+import fcntl
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hublib  # noqa: E402
+
+HEALTH_LEDGER = hublib.STATE / "health.tsv"
+LOCK = hublib.STATE / "health-check.lock"
+MIN_INTERVAL = 20 * 3600
+FIRST_LOOK_BACK = 14 * 86400
+
+HEALTH_PROMPT = (
+    "This is the unattended health check of the topic folder {topic}; nobody answers questions during it. "
+    "Today is {today}. Follow the procedure in {procedure} for that folder. Its helper scripts are in {scripts}. "
+    "End with the procedure's report line."
+)
+
+
+def git(topic, *args):
+    result = subprocess.run(["git", "-C", str(topic)] + list(args), capture_output=True, text=True, check=False)
+    return result.stdout.strip()
+
+
+def topics():
+    for path in sorted(hublib.HUB.parent.iterdir()):
+        if (path / ".git").exists() and ((path / "CLAUDE.md").exists() or (path / "AGENTS.md").exists()):
+            yield path
+
+
+def read_health_ledger():
+    latest = {}
+    if not HEALTH_LEDGER.exists():
+        return latest
+    for line in HEALTH_LEDGER.read_text().splitlines():
+        fields = line.split("\t")
+        if len(fields) < 3 or fields[0] == "topic" or fields[2] != "ok":
+            continue
+        try:
+            latest[fields[0]] = max(latest.get(fields[0], 0), int(fields[1]))
+        except ValueError:
+            continue
+    return latest
+
+
+def append_health_ledger(topic, status, summary):
+    is_new = not HEALTH_LEDGER.exists()
+    with HEALTH_LEDGER.open("a") as handle:
+        if is_new:
+            handle.write("topic\tchecked_at\tstatus\tsummary\n")
+        handle.write("{}\t{}\t{}\t{}\n".format(topic, int(time.time()), status, " ".join(summary.split())[:500]))
+
+
+def due(topic, ledger, now):
+    """Returns the number of commits since the last check, or 0 when the topic isn't due."""
+    last_commit = git(topic, "log", "-1", "--grep", "^health:", "--format=%ct")
+    last = max(int(last_commit or 0), ledger.get(topic.name, 0))
+    if now - last < MIN_INTERVAL:
+        return 0
+    since = last or now - FIRST_LOOK_BACK
+    subjects = git(topic, "log", "--since=@{}".format(since), "--format=%s").splitlines()
+    return len([subject for subject in subjects if not subject.startswith("health:")])
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--topic")
+    args = parser.parse_args()
+
+    hublib.ensure_dirs()
+    now = int(time.time())
+    ledger = read_health_ledger()
+    if args.topic:
+        chosen = [(path, 0) for path in topics() if path.name == args.topic.strip("/")]
+        if not chosen:
+            print("no topic folder named {}".format(args.topic))
+            return 2
+    else:
+        chosen = [(path, count) for path in topics() for count in [due(path, ledger, now)] if count]
+    for path, count in chosen:
+        print("{}: {}".format("would check" if args.dry_run else "due", path.name) + (" ({} commits since the last check)".format(count) if count else ""))
+    if args.dry_run or not chosen:
+        return 0
+
+    lock = LOCK.open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("another health check is running")
+        return 0
+    log_path = hublib.LOGS / "health-{}.log".format(time.strftime("%Y%m%d"))
+    if not hublib.can_sign():
+        with log_path.open("a") as log:
+            log.write("{} can't sign commits (1Password locked?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
+        print("can't sign commits; nothing checked")
+        return 0
+
+    reports, failed = [], 0
+    for path, _ in chosen:
+        head_before = git(path, "rev-parse", "HEAD")
+        prompt = HEALTH_PROMPT.format(topic=path, today=time.strftime("%Y-%m-%d"), procedure=hublib.HEALTH_PROCEDURE, scripts=hublib.SCRIPTS)
+        code, last_line = hublib.run_anvil(prompt, hublib.RUNS_DIR, log_path, guard="health", timeout=2700)
+        if code != 0:
+            status = "failed:{}".format(code)
+        elif last_line.startswith("Nothing to maintain") or git(path, "rev-parse", "HEAD") != head_before:
+            status = "ok"
+        else:
+            status = "partial"
+        append_health_ledger(path.name, status, last_line)
+        print("{} ({}): {}".format(path.name, status, last_line))
+        if status == "ok":
+            reports.append(last_line)
+        else:
+            failed += 1
+
+    summary = "{} topics checked, {} failed or partial".format(len(reports), failed)
+    with log_path.open("a") as log:
+        log.write("\n".join(reports) + "\n" + summary + "\n")
+    hublib.notify("Topic health checks", summary if failed or len(reports) != 1 else reports[0])
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
