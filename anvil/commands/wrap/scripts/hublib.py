@@ -142,7 +142,7 @@ def repo_heads():
     heads = {}
     for root in roots:
         result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
-        heads[str(root)] = result.stdout.strip()
+        heads[str(root)] = result.stdout.strip() if result.returncode == 0 else ""
     return heads
 
 
@@ -150,7 +150,9 @@ def wrap_status(code, report, heads_before):
     """ok only when the wrap committed something or found nothing to record, so the sweep retries the rest."""
     if code != 0:
         return "failed:{}".format(code)
-    if report.startswith("Nothing to record") or repo_heads() != heads_before:
+    after = repo_heads()
+    committed = any(head and head != heads_before.get(root, "") for root, head in after.items())
+    if report.startswith("Nothing to record") or committed:
         return "ok"
     return "partial"
 
