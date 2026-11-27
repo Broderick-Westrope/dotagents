@@ -45,7 +45,8 @@ def main():
         (folder / "AGENTS.md").symlink_to("CLAUDE.md")
     except (subprocess.CalledProcessError, OSError) as error:
         shutil.rmtree(folder, ignore_errors=True)
-        print("couldn't create {}: {}".format(folder, error), file=sys.stderr)
+        detail = getattr(error, "stderr", b"") or b""
+        print("couldn't create {}: {}".format(folder, detail.decode().strip() or error), file=sys.stderr)
         return 1
     print("created {} (uncommitted: .gitignore, CLAUDE.md, AGENTS.md -> CLAUDE.md)".format(folder))
     return 0
