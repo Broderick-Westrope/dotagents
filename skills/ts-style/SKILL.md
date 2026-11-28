@@ -63,6 +63,10 @@ Use `for...of` for loops; keep `.forEach` for passing an existing function refer
 - Throw only to hand an error to the caller. A case the function handles itself gets an `if` at the point it's found.
 - When an error has to end a loop, record it in a variable declared before the loop, `break`, and handle it once after the loop.
 
+### Layout
+
+Write a function as paragraphs, the way Go code reads after each call and its `if err != nil`. Each step (set up, fetch, check, act) is a block of statements followed by a blank line, and a loop body with several steps gets the same treatment inside it. A function over about 15 lines with no blank lines hasn't been laid out yet. Turning a chain into a loop multiplies statements, so add the paragraphs when you do it.
+
 ### Types
 
 - Write concrete types. Add a generic parameter when two callers pass different types.
