@@ -9,11 +9,15 @@ Brodie reviews TypeScript as a Go developer. Write **plain** TypeScript: code a 
 
 ## Precedence
 
-1. The repo's own docs (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`) and its consistent existing patterns.
+1. The repo's own docs (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`).
 2. **euc-ts** in Eucalyptus repos. Its abstraction rules (rule of three, no one-off types or wrappers, no rename-only variables) are the helper rules; this skill doesn't restate them.
 3. This skill.
 
 When this skill conflicts with a higher rule, follow the higher rule and tell Brodie, since the conflict may be worth raising with the team.
+
+## Scope
+
+The rules cover the lines you write or change, including tests, fakes and fixtures, even where the surrounding code uses the constructs they replace. Existing code keeps its own style unless restyling it is the task.
 
 ## Rules
 
@@ -52,9 +56,12 @@ Use `for...of` for loops; keep `.forEach` for passing an existing function refer
 ### Control flow
 
 - Branch with `if` and early returns. A ternary picks between two plain values on one line, one level deep.
-- Guard once at the top (`if (!patient) { return null; }`), then use plain property access. Repeating `a?.b?.c` through a function hides which values can actually be missing.
+- Guard once at the top (`if (!patient) { return null; }`), then use plain property access. Repeating `a?.b?.c` through a function hides which values can actually be missing. The exception is reading one value from a parsed external shape where every level is optional, such as a zod schema built from `.nullish()` fields: there `a?.b?.c` states the shape exactly.
+- Write each condition as its own positive guard: one `if` per reason to skip, ending in `continue` or an early return, and booleans compared explicitly (`(r.merged ?? false) !== merged`). A filter predicate that needs more than two clauses becomes a loop of guards.
 - Await in sequence so the function reads top to bottom. Use `Promise.all` for independent work, with the array of calls written inline. Write `async`/`await`, not `.then` chains.
-- Wrap only the call that can throw in `try`, and handle the error right there.
+- Wrap only the call that can throw in `try`, and handle the error right there. Declare the result before the `try` with its type (`let page: z.output<typeof pageSchema>;`) and use it after.
+- Throw only to hand an error to the caller. A case the function handles itself gets an `if` at the point it's found.
+- When an error has to end a loop, record it in a variable declared before the loop, `break`, and handle it once after the loop.
 
 ### Types
 
