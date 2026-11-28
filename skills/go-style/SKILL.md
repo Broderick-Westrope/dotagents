@@ -5,7 +5,7 @@ description: "Go design conventions for any Go repository: package depth, when t
 
 # Go Style
 
-This skill covers design decisions. Naming, formatting, enums, comments, and time injection live in **euc-go**, and those rules apply in every Go repo. **euc-go-microservice** adds service layout rules in Eucalyptus services.
+This skill covers design decisions. Naming, formatting, enums, comments, and time injection live in **euc-go**, and those rules apply in every Go repo; this skill adds only comment width. **euc-go-microservice** adds service layout rules in Eucalyptus services.
 
 ## Precedence
 
@@ -123,6 +123,10 @@ Either way, never put patient data, PII, or secrets in errors or span tags.
 - **Mock other services, vendor clients, and infrastructure** (pubsub, clock, flags). Use a real database. Never mock the repo's own packages.
 - Follow the repo's assertion library. Most use testify `require`.
 - Don't copy loop variables (`tc := tc`). Go 1.22 made it unnecessary.
+
+## Comment Width
+
+gofmt sets no line width and rewraps no comments, so the width is the author's. Write a comment as one line when it fits in 80 columns. Wrap longer ones at 80, and rewrap the whole comment when you edit it.
 
 ## Making Rules Stick
 
