@@ -2,7 +2,9 @@
 """Run commands one after another in the background, outliving the session that started them.
 
 /today runs the sweep and the health check through it: they can take hours, and
-an Anvil background job dies with its session.
+an Anvil background job dies with its session. A command that can't start or
+crashes (exit other than 0, or 1, which the scripts use after notifying about
+their own failures) gets a notification.
 
   detach <command>...
 """
@@ -25,8 +27,20 @@ def main():
     if not hublib.daemonize(log_path):
         print("Running in the background. Log: {}".format(log_path))
         return 0
+    failures = []
     for command in sys.argv[1:]:
-        subprocess.run([command], stdin=subprocess.DEVNULL, check=False)
+        name = Path(command).name
+        try:
+            code = subprocess.run([command], stdin=subprocess.DEVNULL, check=False).returncode
+        except OSError as error:
+            print("=== {}: {}".format(name, error), flush=True)
+            failures.append("{} didn't start".format(name))
+            continue
+        print("=== {} exit {}".format(name, code), flush=True)
+        if code not in (0, 1):
+            failures.append("{} exited {}".format(name, code))
+    if failures:
+        hublib.notify("Background upkeep failed", "{}. Log: {}".format("; ".join(failures), log_path))
     return 0
 
 
