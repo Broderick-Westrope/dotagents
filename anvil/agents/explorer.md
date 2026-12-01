@@ -17,6 +17,17 @@ tools:
 skills: []
 mcps:
   muninn:
+  launchdarkly:
+    - get-projects
+    - get-environment
+    - get-flags
+    - get-flag-status-across-envs
+    - get-flag-code-references
+    - get-flag-health
+    - get-removal-readiness
+    - search-stale-flags
+    - get-segments
+    - search-change-history
 routing_hint: "Route broad codebase discovery and parallel search tasks to @explorer."
 ---
 
