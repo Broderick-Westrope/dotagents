@@ -111,11 +111,7 @@ def main():
     hublib.ensure_dirs()
     if not args.dry_run:
         lock = (hublib.STATE / "sweep.lock").open("w")
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            print("another sweep is running")
-            return 0
+        fcntl.flock(lock, fcntl.LOCK_EX)
     day = time.strftime("%Y%m%d")
     log_path = hublib.LOGS / "sweep-{}.log".format(day)
     extracts_dir = hublib.STATE / "extracts" / day
