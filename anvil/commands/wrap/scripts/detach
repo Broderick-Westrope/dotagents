@@ -3,8 +3,7 @@
 
 /today runs the sweep and the health check through it: they can take hours, and
 an Anvil background job dies with its session. A command that can't start or
-crashes (exit other than 0, or 1, which the scripts use after notifying about
-their own failures) gets a notification.
+exits non-zero gets a notification, even if it already sent its own.
 
   detach <command>...
 """
@@ -23,7 +22,7 @@ def main():
         print(__doc__.strip(), file=sys.stderr)
         return 2
     hublib.ensure_dirs()
-    log_path = hublib.LOGS / "detach-{}.log".format(time.strftime("%Y%m%d-%H%M%S"))
+    log_path = hublib.LOGS / "detach-{}.log".format(time.strftime("%Y%m%d"))
     if not hublib.daemonize(log_path):
         print("Running in the background. Log: {}".format(log_path))
         return 0
@@ -37,7 +36,7 @@ def main():
             failures.append("{} didn't start".format(name))
             continue
         print("=== {} exit {}".format(name, code), flush=True)
-        if code not in (0, 1):
+        if code != 0:
             failures.append("{} exited {}".format(name, code))
     if failures:
         hublib.notify("Background upkeep failed", "{}. Log: {}".format("; ".join(failures), log_path))
