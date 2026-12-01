@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Run commands one after another in the background, outliving the session that started them.
+
+/today runs the sweep and the health check through it: they can take hours, and
+an Anvil background job dies with its session.
+
+  detach <command>...
+"""
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hublib  # noqa: E402
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    hublib.ensure_dirs()
+    log_path = hublib.LOGS / "detach-{}.log".format(time.strftime("%Y%m%d-%H%M%S"))
+    if not hublib.daemonize(log_path):
+        print("Running in the background. Log: {}".format(log_path))
+        return 0
+    for command in sys.argv[1:]:
+        subprocess.run([command], stdin=subprocess.DEVNULL, check=False)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

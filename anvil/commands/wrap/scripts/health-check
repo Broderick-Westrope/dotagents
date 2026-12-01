@@ -16,7 +16,6 @@ first makes a signed probe commit. If that fails it changes nothing and exits;
   health-check                run it
   health-check --dry-run      list due topics, run nothing
   health-check --topic NAME   check one topic now, due or not
-  health-check --detach       run in the background, surviving the session that started it
 """
 
 import argparse
@@ -90,7 +89,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--topic")
-    parser.add_argument("--detach", action="store_true")
     args = parser.parse_args()
 
     hublib.ensure_dirs()
@@ -107,10 +105,6 @@ def main():
         print("{}: {}".format("would check" if args.dry_run else "due", path.name) + (" ({} commits since the last check)".format(count) if count else ""))
     if args.dry_run or not chosen:
         return 0
-    log_path = hublib.LOGS / "health-{}.log".format(time.strftime("%Y%m%d"))
-    if args.detach and not hublib.daemonize(log_path):
-        print("Checking {} topics in the background. Log: {}".format(len(chosen), log_path))
-        return 0
 
     lock = LOCK.open("w")
     try:
@@ -118,6 +112,7 @@ def main():
     except BlockingIOError:
         print("another health check is running")
         return 0
+    log_path = hublib.LOGS / "health-{}.log".format(time.strftime("%Y%m%d"))
     if not hublib.can_sign():
         with log_path.open("a") as log:
             log.write("{} can't sign commits (1Password locked?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
