@@ -59,6 +59,8 @@ Done when every thread from step 2 sits in exactly one bucket, or in "safe to ig
 
 ## 4. Write the brief
 
+**Fact-check every state before citing it.** Each PR or issue state the brief or day file asserts (open, merged, draft, approved, CI green, conflicting, mergeable, Done, In Progress) comes from a source read in this run, never from topic files, `in-flight.md`, earlier day files or memory, which are leads to check rather than evidence. Just before writing, re-check every PR and ticket named in Focus or Unblock and nudge, since github.py ran minutes ago and work merges overnight: `gh pr view <url> --json state,mergedAt,isDraft,reviewDecision,mergeStateStatus,latestReviews,statusCheckRollup` for PRs, Linear `get_issue` for tickets. An approval names who gave it, people apart from bots (lgtm-buddy, Vera, Gertrude), and "can merge" comes from `mergeStateStatus`, not from guessing what the approvals imply. An item whose live state contradicts what you were about to write moves bucket or drops out; one you couldn't check says "unverified".
+
 Size it to the mode: a full day gets up to three focus items, an afternoon one or two, a wrap-up only quick items. Each item is one line: what to do, why today, and its link (full PR or Linear URL).
 
 ```
@@ -121,4 +123,4 @@ Commit only that file in the hub repo (`git -C ~/dev/topics add days/<file>`), s
 
 If either dry run listed anything, start one background job with `run_in_background` that runs `"<command dir>/../wrap/scripts/sweep"; "<command dir>/../wrap/scripts/health-check"` (sweep first, so the checks see its wrap-ups), and end the brief with one line: `Wrapping <n> leftover sessions and checking <m> topics in the background.` Leave out a half whose dry run listed nothing. Each notifies him when it's done.
 
-Done when the brief is shown and the day file is committed.
+Done when every PR and ticket state in the brief was checked live this run, the brief is shown, and the day file is committed.
