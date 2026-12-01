@@ -35,10 +35,13 @@ def refs(paths):
 
 
 def state(owner, repo, number):
-    result = subprocess.run(
-        ["gh", "pr", "view", str(number), "-R", "{}/{}".format(owner, repo), "--json", "state,isDraft,mergedAt,reviewDecision", "--jq", JQ],
-        capture_output=True, text=True, check=False, timeout=60,
-    )
+    try:
+        result = subprocess.run(
+            ["gh", "pr", "view", str(number), "-R", "{}/{}".format(owner, repo), "--json", "state,isDraft,mergedAt,reviewDecision", "--jq", JQ],
+            capture_output=True, text=True, check=False, timeout=60,
+        )
+    except subprocess.TimeoutExpired:
+        return "unknown (gh timed out after 60s)"
     output = (result.stdout or result.stderr).strip().splitlines()
     return output[0] if output else "no output"
 
