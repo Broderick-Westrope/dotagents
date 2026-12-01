@@ -115,7 +115,7 @@ def main():
             "Anvil doesn't use. Run install from the plugin checkout, or pass --force.".format(hublib.SCRIPTS)
         )
     hublib.ensure_dirs()
-    for script in ("wrap-launch", "sweep", "weekly", "health-check", "install", "wrap-guard", "pr_states.py", "table_check.py", "new_topic.py"):
+    for script in ("wrap-launch", "detach", "sweep", "weekly", "health-check", "install", "wrap-guard", "pr_states.py", "table_check.py", "new_topic.py"):
         (hublib.SCRIPTS / script).chmod(0o755)
     if not remove:
         message = remove_old_commands_link()
