@@ -3,6 +3,9 @@
 
   <owner>/<repo>#<n>  <STATE> [draft] [mergedAt] <reviewDecision>
 
+A lookup that fails prints gh's error, or a lowercase reason such as
+`unknown (gh timed out after 60s)`, in place of the state.
+
 A health check runs it on the files that track PRs. It finds full PR URLs and
 short `repo#123` refs; short refs are looked up under DEFAULT_OWNER.
 
@@ -18,6 +21,7 @@ DEFAULT_OWNER = "eucalyptusvc"
 URL = re.compile(r"github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/(\d+)")
 SHORT = re.compile(r"(?<![\w/.-])([a-z][a-z0-9.-]*[a-z0-9])#(\d+)\b")
 NOT_REPOS = {"stack", "wave"}
+GH_TIMEOUT = 60
 JQ = '[.state,(if .isDraft then "draft" else "" end),(.mergedAt//""),.reviewDecision]|join(" ")'
 
 
@@ -35,10 +39,15 @@ def refs(paths):
 
 
 def state(owner, repo, number):
-    result = subprocess.run(
-        ["gh", "pr", "view", str(number), "-R", "{}/{}".format(owner, repo), "--json", "state,isDraft,mergedAt,reviewDecision", "--jq", JQ],
-        capture_output=True, text=True, check=False, timeout=60,
-    )
+    try:
+        result = subprocess.run(
+            ["gh", "pr", "view", str(number), "-R", "{}/{}".format(owner, repo), "--json", "state,isDraft,mergedAt,reviewDecision", "--jq", JQ],
+            capture_output=True, text=True, check=False, timeout=GH_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return "unknown (gh timed out after {}s)".format(GH_TIMEOUT)
+    except OSError as error:
+        return "unknown ({})".format(error)
     output = (result.stdout or result.stderr).strip().splitlines()
     return output[0] if output else "no output"
 

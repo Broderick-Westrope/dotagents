@@ -121,6 +121,6 @@ A re-plan appends a `## Replan` section and leaves every earlier section as writ
 
 Commit only that file in the hub repo (`git -C ~/dev/topics add days/<file>`), subject `Plan <Day D Mon>`, or `Replan <Day D Mon>` on a re-plan. Then show Brodie the brief.
 
-If either dry run listed anything, start one background job with `run_in_background` that runs `"<command dir>/../wrap/scripts/sweep"; "<command dir>/../wrap/scripts/health-check"` (sweep first, so the checks see its wrap-ups), and end the brief with one line: `Wrapping <n> leftover sessions and checking <m> topics in the background.` Leave out a half whose dry run listed nothing. Each notifies him when it's done.
+If either dry run listed anything, run `"<command dir>/../wrap/scripts/detach"` followed by the scripts whose dry run listed something, sweep first so the checks see its wrap-ups: `"<command dir>/../wrap/scripts/sweep"`, then `"<command dir>/../wrap/scripts/health-check"`. It returns at once and the scripts run detached, since they can take hours and must outlive this session. End the brief with one line, leaving out the half you didn't run: `Wrapping <n> leftover sessions and checking <m> topics in the background.` The health check notifies him when it ran checks, the sweep when it wrapped or failed anything, and `detach` when a script crashed; the command returning says nothing about any of them.
 
 Done when every PR and ticket state in the brief was checked live this run, the brief is shown, and the day file is committed.

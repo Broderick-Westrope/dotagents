@@ -13,6 +13,7 @@ wrap-up procedure on each extract in a fresh non-interactive session.
 """
 
 import argparse
+import fcntl
 import re
 import sys
 import time
@@ -108,6 +109,13 @@ def main():
     args = parser.parse_args()
 
     hublib.ensure_dirs()
+    if not args.dry_run:
+        lock = (hublib.STATE / "sweep.lock").open("w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("waiting for another sweep to finish", flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
     day = time.strftime("%Y%m%d")
     log_path = hublib.LOGS / "sweep-{}.log".format(day)
     extracts_dir = hublib.STATE / "extracts" / day
