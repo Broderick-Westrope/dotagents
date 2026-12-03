@@ -10,9 +10,6 @@ skills:
   - codebase-design
   - domain-modeling
   - go-style
-mcps:
-  muninn:
-  datadog:
 routing_hint: "Route deep reasoning, high-stakes architecture decisions, or persistent bugs to @oracle."
 ---
 

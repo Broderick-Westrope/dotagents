@@ -6,19 +6,13 @@ delegate_when: >
   A document needs adversarial review, an early version of a change needs its premise and approach challenged before code review, validating design decisions, checking for unstated assumptions.
 dont_delegate_when: >
   Implementation work, routine code review (use reviewer), architecture advice (use oracle).
-tools:
-  - glob
-  - grep
-  - ls
-  - view
-  - lsp_diagnostics
-  - lsp_references
-  - sourcegraph
-  - bash
 skills: []
-mcps:
-  muninn:
 routing_hint: "Route adversarial review of design docs and early-version diffs to @devils-advocate."
+tools:
+  - "!edit"
+  - "!multiedit"
+  - "!write"
+  - "!lsp_rename"
 ---
 
 # Devil's Advocate

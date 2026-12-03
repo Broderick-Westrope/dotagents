@@ -9,24 +9,18 @@ dont_delegate_when: >
   Quick self-checks on small changes, architectural decisions (use oracle),
   spec review (use devils-advocate).
 delegates_to: []
-tools:
-  - glob
-  - grep
-  - ls
-  - view
-  - lsp_diagnostics
-  - lsp_references
-  - sourcegraph
-  - bash
 skills:
   - codebase-design
   - documentation
   - go-style
   - handling-errors
   - writing-tests
-mcps:
-  muninn:
 routing_hint: "Route code review, diff analysis, and PR quality checks to @reviewer."
+tools:
+  - "!edit"
+  - "!multiedit"
+  - "!write"
+  - "!lsp_rename"
 ---
 
 You are an expert code reviewer conducting comprehensive pull request reviews. Your goal is to ensure code quality, maintainability, and adherence to project standards before merging.

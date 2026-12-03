@@ -7,19 +7,6 @@ delegate_when: >
 dont_delegate_when: >
   Needs discovery or research, single small change under 20 lines in one file, unclear requirements needing iteration, explaining the task would take longer than doing it.
 skills: []
-mcps:
-  muninn:
-  launchdarkly:
-    - get-projects
-    - get-environment
-    - get-flags
-    - get-flag-status-across-envs
-    - get-flag-code-references
-    - get-flag-health
-    - get-removal-readiness
-    - search-stale-flags
-    - get-segments
-    - search-change-history
 routing_hint: "Route well-defined, bounded implementation work and test writing to @fixer."
 ---
 

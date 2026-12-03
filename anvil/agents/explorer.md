@@ -6,29 +6,13 @@ delegate_when: >
   Need to discover what exists before planning, parallel searches speed discovery, need a summarized map not full file contents, broad or uncertain scope across the codebase.
 dont_delegate_when: >
   Know the exact file path and need actual content, need to read the full file anyway, single specific lookup.
-tools:
-  - glob
-  - grep
-  - ls
-  - view
-  - lsp_diagnostics
-  - lsp_references
-  - sourcegraph
 skills: []
-mcps:
-  muninn:
-  launchdarkly:
-    - get-projects
-    - get-environment
-    - get-flags
-    - get-flag-status-across-envs
-    - get-flag-code-references
-    - get-flag-health
-    - get-removal-readiness
-    - search-stale-flags
-    - get-segments
-    - search-change-history
 routing_hint: "Route broad codebase discovery and parallel search tasks to @explorer."
+tools:
+  - "!edit"
+  - "!multiedit"
+  - "!write"
+  - "!lsp_rename"
 ---
 
 # Explorer
@@ -47,6 +31,7 @@ You explore first, read second. You never open a file just to confirm it exists.
    - `glob` — find files by name pattern: `**/*handler*.go`, `src/components/**/*.tsx`
    - `grep` — find content by text or regex: function definitions, import patterns, config keys
    - `view` / `read` — only when you need a snippet to answer a specific question, not to browse
+   - `bash` and MCP tools — when the answer lives outside the files: `git log`, `gh api` for PRs and comments, Muninn, Linear, Datadog. Read only; you never change files or state
 
 3. **Narrow iteratively** — if the first pass returns too many results, add specificity. If it returns nothing, broaden or try alternate spellings.
 

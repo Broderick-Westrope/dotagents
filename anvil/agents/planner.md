@@ -6,26 +6,10 @@ delegate_when: >
   Starting a new feature that needs its goal and constraints pinned down, user wants to be grilled about requirements, need a design doc written to disk.
 dont_delegate_when: >
   Quick changes that don't need a design doc, simple bug fixes, work that's already well-specified, implementation (the user runs `/build`).
-tools:
-  - glob
-  - grep
-  - ls
-  - view
-  - lsp_diagnostics
-  - lsp_references
-  - sourcegraph
-  - edit
-  - write
-  - bash
-  - multiedit
 skills:
   - grilling
   - writing-design-docs
   - planning-products
-mcps:
-  muninn:
-  linear:
-  notion:
 routing_hint: "Route feature design, requirement interviews, and design doc writing to @planner."
 ---
 
