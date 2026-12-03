@@ -55,7 +55,7 @@ def edit_hooks(config, remove):
     hooks = config.setdefault("hooks", {}).setdefault("PreToolUse", [])
     kept = [hook for hook in hooks if "wrap-guard" not in hook.get("command", "")]
     if not remove:
-        kept.append({"matcher": GUARD_MATCHER, "command": GUARD_COMMAND, "timeout": 5})
+        kept.append({"matcher": GUARD_MATCHER, "command": GUARD_COMMAND, "timeout": 5, "subagents": True})
     if kept == hooks:
         return "guard hook already {}".format("absent" if remove else "installed")
     config["hooks"]["PreToolUse"] = kept
