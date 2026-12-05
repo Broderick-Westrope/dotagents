@@ -11,7 +11,7 @@ Filter: `$ARGUMENTS` (optional substring of `owner/repo`, e.g. `eucalyptusvc` or
 
 ## 1. Gather
 
-Run `scripts/gather.sh` from this command's directory (the directory of the `COMMAND.md` location), passing the filter. Quote the path; it may contain spaces:
+Run `scripts/gather.sh`, passing the filter:
 
 ```bash
 "<command dir>/scripts/gather.sh" "$ARGUMENTS" > /tmp/pr-triage.jsonl
