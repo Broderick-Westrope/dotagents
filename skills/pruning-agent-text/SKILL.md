@@ -54,10 +54,11 @@ Use explorer subagents for this step when you have them, one per area, so the cl
 
 For each enforceable claim, in the target repo's own tooling:
 
-1. Add the check (enable a linter, add a test or a lint script) and fix every existing violation. If the violations are far more than expected or need behaviour changes, skip it and keep the prose.
-2. Make sure CI runs it, not just a local task.
-3. Run the full test suite: rewriting code to satisfy a new lint can break behaviour or coverage gates.
-4. Delete the prose the check replaced.
+1. Find what already exists before proposing anything new: a rule in a linter the repo or org already runs (including one that only reports and could be made blocking), a shared config package, a CI step, a schema, a hook, a script in the repo. Prefer enabling or tightening it over adding a tool. If it already enforces the claim, the claim is Enforced and the prose goes.
+2. Add the check (enable a linter, add a test or a lint script) and fix every existing violation. If the violations are far more than expected or need behaviour changes, skip it and keep the prose.
+3. Make sure CI runs it, not just a local task.
+4. Run the full test suite: rewriting code to satisfy a new lint can break behaviour or coverage gates.
+5. Delete the prose the check replaced.
 
 When the code the text describes lives in another repo, list the check with that repo, the proposed rule and an estimate of its violations instead of adding it; add checks to the text's own repo only for rules about that repo.
 
