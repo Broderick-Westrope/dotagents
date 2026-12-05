@@ -118,14 +118,6 @@ def temp_dir():
         yield d
 ```
 
-## Language-specific isolation patterns
-
-| Stack | Reference |
-|-------|-----------|
-| Python (pytest, SQLAlchemy) | [references/python.md](references/python.md) |
-| Jest / Testing Library | [references/jest.md](references/jest.md) |
-| Playwright E2E | [references/playwright.md](references/playwright.md) |
-
 ## Verification
 
 After fixing, verify the fix worked:

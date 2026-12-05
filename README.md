@@ -86,7 +86,7 @@ Reusable development patterns:
 
 | Skill                                                    | Description                                                                                               |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [writer](skills/writer/SKILL.md)                         | Writing style guide with 7 personas (Architect, Engineer, PM, Marketer, Educator, Contributor, UX Writer) |
+| [writer](skills/writer/SKILL.md)                         | Writing style guide with personas for engineering, architecture, PM, teaching, commits, outreach, posts and reviews |
 | [documentation](skills/documentation/SKILL.md)           | Route to the right documentation approach (code comments, system docs, templates)                         |
 
 **Data & Infrastructure:**

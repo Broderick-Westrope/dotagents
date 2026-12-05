@@ -83,13 +83,6 @@ async function waitFor<T>(
 - `waitFor(() => machine.state === 'ready', 'ready state')`
 - `waitFor(() => items.length >= 5, '5+ items')`
 
-## Language-specific patterns
-
-| Stack | Reference |
-|-------|-----------|
-| Python (pytest, asyncio, tenacity) | [references/python.md](references/python.md) |
-| TypeScript (Jest, Testing Library, Playwright) | [references/typescript.md](references/typescript.md) |
-
 ## Common mistakes
 
 | Mistake | Problem | Fix |

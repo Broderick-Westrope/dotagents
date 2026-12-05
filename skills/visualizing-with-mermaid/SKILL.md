@@ -58,7 +58,6 @@ Use **subgraphs** for: deployment boundaries, logical layers, team ownership, tr
 ## Resources
 
 - **Color palettes**: See [references/color-palettes.md](references/color-palettes.md)
-- **Pattern examples**: See [references/examples.md](references/examples.md) for architecture, state machines, data flows, ERDs
 
 ## When to Use Something Else
 
