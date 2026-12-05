@@ -1,11 +1,10 @@
 ---
 description: Review a session or task to assess execution and extract improvements
 argument_hint: "[what to review]"
+skills: [post-mortem]
 ---
 
 Review the current session (or the specified task/context) and identify what we can learn from it.
-
-Load the **post-mortem** skill for guidance.
 
 **If `$ARGUMENTS` is provided:**
 - Use the specified context to focus the review.

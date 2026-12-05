@@ -1,9 +1,10 @@
 ---
 description: Find and fix performance issues in code
 argument_hint: "[file-path-or-area]"
+skills: [optimizing-performance]
 ---
 
-Use the **optimizing-performance** skill to analyze code for performance issues and suggest optimizations.
+Analyze code for performance issues and suggest optimizations.
 
 Arguments:
 
@@ -18,18 +19,12 @@ If `$ARGUMENTS` is provided:
 
 - Use it as the focus area for optimization
 
-When invoking the **optimizing-performance** skill:
+For each issue, provide:
 
-"Analyze code for performance issues and suggest optimizations.
-
-Focus area: [unstaged changes from git diff OR $ARGUMENTS]
-
-Provide:
-
-- Specific file:line references for each issue
+- Specific file:line references
 - Explanation of the performance impact
 - Code examples showing the optimization
 - Estimated improvement (if measurable)
-- Cost-benefit analysis for each proposed optimization
+- Cost-benefit analysis of the proposed optimization
 
-Prioritize high-impact optimizations over micro-optimizations."
+Prioritize high-impact optimizations over micro-optimizations.
