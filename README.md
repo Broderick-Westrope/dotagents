@@ -16,6 +16,7 @@ Quick workflows for everyday development tasks:
 | ----------------------------------------------------------- | ------------------------------------------------------------------ |
 | [/test](anvil/commands/test/COMMAND.md)                     | Run tests and analyze failures                                     |
 | [/explain](anvil/commands/explain/COMMAND.md)               | Break down code or concepts                                        |
+| [/explain-ts](anvil/commands/explain-ts/COMMAND.md)         | Explain TypeScript code or a TS diff to a Go developer             |
 | [/debug](anvil/commands/debug/COMMAND.md)                   | Start a systematic debugging session                               |
 | [/optimize](anvil/commands/optimize/COMMAND.md)             | Find and fix performance issues                                    |
 | [/refactor](anvil/commands/refactor/COMMAND.md)             | Refactor code following best practices                             |
@@ -32,6 +33,7 @@ Quick workflows for everyday development tasks:
 | [/pr-triage](anvil/commands/pr-triage/COMMAND.md)           | Sort your open PRs into merge, chase, refine, open, rework and close |
 | [/survey-architecture](anvil/commands/survey-architecture/COMMAND.md) | Rank structural problems in existing code with evidence  |
 | [/sitrep](anvil/commands/sitrep/COMMAND.md)                 | Get back up to speed on a long session: what's settled, what needs you, what's next |
+| [/health-check](anvil/commands/health-check/COMMAND.md)     | Run a topic health check now, with you present                     |
 | [/wrap](anvil/commands/wrap/COMMAND.md)                     | End a session: file what's worth keeping in your notes and close the tab |
 | [/today](anvil/commands/today/COMMAND.md)                   | Start-of-day brief across your topics, GitHub, Linear and Slack; wraps leftover sessions |
 | [/shutdown](anvil/commands/shutdown/COMMAND.md)             | End-of-day record of what moved and the first thing for next time |
@@ -64,6 +66,7 @@ Reusable development patterns:
 | -------------------------------------------------------------------- | ----------------------------------------------------------- |
 | [refactoring-code](skills/refactoring-code/SKILL.md)                 | Behavior-preserving code improvements                       |
 | [go-style](skills/go-style/SKILL.md)                                 | Go package depth, extraction, interface types, errors, tests |
+| [ts-style](skills/ts-style/SKILL.md)                                 | Plain TypeScript a Go developer can review in one read      |
 | [codebase-design](skills/codebase-design/SKILL.md)                   | Unlisted. Red flags, review severity and design comparison (Ousterhout, Fowler, Feathers) |
 | [surveying-architecture](skills/surveying-architecture/SKILL.md)     | Unlisted. Procedure behind `/survey-architecture`            |
 | [optimizing-performance](skills/optimizing-performance/SKILL.md)     | Measurement-driven optimization                             |
@@ -79,6 +82,7 @@ Reusable development patterns:
 | [planning-products](skills/planning-products/SKILL.md)               | Product feature definition from a PM perspective                 |
 | [architecting-systems](skills/architecting-systems/SKILL.md)         | Clean, scalable system architecture for the build phase          |
 | [domain-modeling](skills/domain-modeling/SKILL.md)                   | Keep a GLOSSARY.md and ADRs so names and decisions stay consistent |
+| [statechart](skills/statechart/SKILL.md)                             | Model-check a state machine in TLA+ and draw it as a Mermaid statechart |
 | [design](skills/design/SKILL.md)                                     | Frontend design skill                                            |
 | [onboarding-systems](skills/onboarding-systems/SKILL.md)             | Guided onboarding into complex microservices                     |
 
