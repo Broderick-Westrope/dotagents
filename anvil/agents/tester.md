@@ -10,7 +10,6 @@ skills:
   - writing-tests
   - fixing-flaky-tests
   - condition-based-waiting
-routing_hint: "Route comprehensive test strategy, coverage analysis, and flaky-test diagnosis to @tester."
 tools:
   - "!edit"
   - "!multiedit"

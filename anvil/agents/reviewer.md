@@ -15,7 +15,6 @@ skills:
   - go-style
   - handling-errors
   - writing-tests
-routing_hint: "Route code review, diff analysis, and PR quality checks to @reviewer."
 tools:
   - "!edit"
   - "!multiedit"

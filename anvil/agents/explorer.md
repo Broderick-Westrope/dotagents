@@ -7,7 +7,6 @@ delegate_when: >
 dont_delegate_when: >
   Know the exact file path and need actual content, need to read the full file anyway, single specific lookup.
 skills: []
-routing_hint: "Route broad codebase discovery and parallel search tasks to @explorer."
 tools:
   - "!edit"
   - "!multiedit"

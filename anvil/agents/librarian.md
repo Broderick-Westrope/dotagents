@@ -7,7 +7,6 @@ delegate_when: >
 dont_delegate_when: >
   Standard stable APIs like Array.map or fetch, general programming knowledge, info already in conversation, built-in language features.
 skills: []
-routing_hint: "Route external documentation lookup and unfamiliar library research to @librarian."
 tools:
   - "!edit"
   - "!multiedit"

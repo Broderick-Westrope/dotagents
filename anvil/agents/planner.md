@@ -10,7 +10,6 @@ skills:
   - grilling
   - writing-design-docs
   - planning-products
-routing_hint: "Route feature design, requirement interviews, and design doc writing to @planner."
 ---
 
 # Planner

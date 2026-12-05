@@ -10,7 +10,6 @@ skills:
   - codebase-design
   - domain-modeling
   - go-style
-routing_hint: "Route deep reasoning, high-stakes architecture decisions, or persistent bugs to @oracle."
 ---
 
 # Oracle

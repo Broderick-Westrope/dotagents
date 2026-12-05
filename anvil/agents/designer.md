@@ -8,7 +8,6 @@ dont_delegate_when: >
   Backend logic with no visual component, quick prototypes where design doesn't matter yet.
 skills:
   - agent-browser
-routing_hint: "Route UI/UX work and user-facing polish to @designer."
 ---
 
 # Designer

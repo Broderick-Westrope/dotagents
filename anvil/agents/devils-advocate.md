@@ -7,7 +7,6 @@ delegate_when: >
 dont_delegate_when: >
   Implementation work, routine code review (use reviewer), architecture advice (use oracle).
 skills: []
-routing_hint: "Route adversarial review of design docs and early-version diffs to @devils-advocate."
 tools:
   - "!edit"
   - "!multiedit"
