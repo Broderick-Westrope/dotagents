@@ -204,10 +204,15 @@ dotagents/
 │   └── agents/         # Specialist agents
 ├── skills/             # Skills (<name>/SKILL.md)
 ├── plans/              # Design docs
+├── scripts/            # lint.py
 └── assets/
 ```
 
 A command is a `COMMAND.md` prompt, with any references it reads alongside it.
+
+## Linting
+
+Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR). It checks the files against what Anvil actually reads: skill names and description length, frontmatter keys Anvil ignores, `$UPPER` words that would become required command arguments, `references/` and `scripts/` paths that don't resolve, `skills:` and `delegates_to:` entries, unlisted skills nothing names, and hard-wrapped paragraphs.
 
 ## Resources
 

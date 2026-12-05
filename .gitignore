@@ -6,6 +6,8 @@
 !/plans/
 !/skills/
 !/anvil/
+!/scripts/
+!/.github/
 
 # And these files
 !anvil-plugin.json
