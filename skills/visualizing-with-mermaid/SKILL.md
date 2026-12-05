@@ -1,6 +1,6 @@
 ---
 name: visualizing-with-mermaid
-description: Creates static Mermaid diagram code blocks with semantic styling and visual hierarchy. Use when the user needs a flowchart, sequence diagram, state machine, class diagram, or ERD rendered as a Mermaid code block in markdown. This skill produces text-based diagram markup, not interactive or animated visualizations. If the user wants animation, interaction, step-through controls, or a standalone HTML page, use visualizing-topics instead.
+description: "Static Mermaid diagram blocks (flowchart, sequence, state, class, ERD) with semantic styling. Animation or interaction goes to visualizing-topics."
 ---
 
 # Mermaid Diagrams

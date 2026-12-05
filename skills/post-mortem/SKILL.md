@@ -1,6 +1,6 @@
 ---
 name: post-mortem
-description: Review a completed session to extract actionable improvements. Identifies DX friction, documentation gaps, architectural confusion, anti-patterns, process failures, and skill/config improvements. Uses progressive disclosure for targeted investigation types.
+description: "Review a completed session for friction, doc gaps and process failures and propose improvements."
 ---
 
 # Post-Mortem

@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: "Interview the user about a feature to build shared understanding and produce a design doc. Use when the user wants to think through what to build — whether they already have a clear direction or are still exploring. Handles both targeted requirement refinement and open-ended design exploration through a single adaptive process."
+description: "Interview the user about a feature to reach shared understanding and a design doc. Use when thinking through what to build, with or without a clear direction."
 ---
 
 # Grilling

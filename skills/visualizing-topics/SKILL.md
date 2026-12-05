@@ -1,6 +1,6 @@
 ---
 name: visualizing-topics
-description: Builds self-contained interactive HTML visualizations with animation, step-through controls, and live interaction to teach complex concepts. Outputs a standalone HTML file opened in the browser — not a Mermaid diagram or code block. Use when the user wants an animated explainer, interactive demo, step-by-step walkthrough, or any visualization that benefits from state changes, user controls (play/pause, sliders, click-to-explore), or animation. Examples include distributed consensus visualizers, data structure animations, state machine walkthroughs, or system simulations. If the concept can be fully understood from a static diagram with a few labeled boxes and arrows, use visualizing-with-mermaid instead.
+description: "Interactive animated HTML explainer opened in the browser. Use for step-through controls, sliders, simulations or play/pause. A static diagram goes to visualizing-with-mermaid."
 ---
 
 # Visualizing Topics

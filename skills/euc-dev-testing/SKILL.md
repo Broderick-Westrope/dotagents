@@ -1,6 +1,6 @@
 ---
 name: euc-dev-testing
-description: What is possible, impossible, cheap and expensive when testing a change in Eucalyptus's shared dev environment, what the agent may change there, and how to report what was tested. Use when choosing between local and shared-dev verification for a Eucalyptus change, verifying a change in dev, planning dev smoke tests, building dev test fixtures (test patients, orders, prescriptions), triggering jobs or calling services in dev, or deciding whether a dev test is worth its cost.
+description: "Testing in Eucalyptus's shared dev environment: what is possible, cheap and worth it, what the agent may change, how to report. Use when choosing local vs dev verification, testing a change in dev, or building dev fixtures."
 ---
 
 # Eucalyptus Dev Testing

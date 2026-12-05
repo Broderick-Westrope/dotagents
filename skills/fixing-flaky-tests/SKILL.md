@@ -1,6 +1,6 @@
 ---
 name: fixing-flaky-tests
-description: Diagnose and fix tests that pass in isolation but fail when run concurrently. Covers shared state isolation and resource conflicts. References condition-based-waiting for timing issues.
+description: "Fix flaky tests: shared-state isolation, resource conflicts, and sleeps replaced by condition polling. Use when tests fail intermittently or only under concurrency."
 ---
 
 # Fixing Flaky Tests

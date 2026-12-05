@@ -1,6 +1,6 @@
 ---
 name: statechart
-description: "Check a TLA+ model of a system that moves between states, such as a product flow, a protocol, or a service, and draw it as a Mermaid statechart. The report gives the shortest path to each state that breaks a rule. Use for /statechart, or to show a bug as a path through states."
+description: "Model-check a system that moves between states (a product flow, protocol or service) in TLA+ and draw it as a Mermaid statechart, showing each bug as the shortest path to a state that breaks a rule."
 ---
 
 # Statechart

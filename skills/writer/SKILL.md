@@ -1,6 +1,6 @@
 ---
 name: writer
-description: Writing style and tone guide for human-sounding content. Use when writing documentation, READMEs, commit messages, PR descriptions, GitHub review comments and replies, blog posts, or any user-facing content.
+description: "Writing style and tone guide for human-sounding content. Use when writing commit messages, PR descriptions, GitHub review comments and replies, blog posts, or any user-facing content."
 ---
 
 # Writing Style Guide

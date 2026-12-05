@@ -1,6 +1,6 @@
 ---
 name: managing-pipelines
-description: Guides CI/CD pipeline architecture, security hardening, and deployment strategies for GitHub Actions. Use when designing workflows, securing supply chains, optimizing build performance, configuring deployments, managing infrastructure as code pipelines, or setting up pipeline observability.
+description: "GitHub Actions CI/CD design, supply-chain hardening, build performance and deployment strategy."
 ---
 
 # Pipeline Management

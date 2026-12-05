@@ -1,6 +1,6 @@
 ---
 name: debugging-report
-description: Produce a structured debugging report documenting an investigation's findings, root cause, assumptions, and fix. Use when writing up the results of a debugging session, creating a bug investigation report, documenting a production incident investigation, or when the user asks for a debugging report, investigation summary, or wants to capture debugging findings in a structured document. Also use when the user says "make a debugging report", "write up the investigation", or "document what we found".
+description: "Write up a debugging investigation (findings, root cause, assumptions, fix) as a structured report. Use when the user asks for a debugging report or investigation write-up."
 ---
 
 # Debugging Report

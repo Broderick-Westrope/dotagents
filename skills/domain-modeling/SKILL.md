@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: "Keeps a glossary of domain terms (per repo for personal projects, one shared file per organization for work repos) and, in personal repos, architecture decision records up to date. Use when naming or renaming a type/package/concept, when two names are used for the same thing (or one name for two things), when the user asks what a term means in this codebase, or when a hard-to-reverse design decision should be recorded as an ADR."
+description: "Maintains the domain glossary and ADRs. Use when naming or renaming a concept, when one name covers two things or two names one thing, when asked what a term means, or when a hard-to-reverse decision needs an ADR."
 ---
 
 # Domain Modeling
