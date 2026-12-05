@@ -7,7 +7,7 @@ description: "SQL patterns the model's defaults miss: multi-column statistics, o
 
 **Core principle:** Every query you write has an execution plan. Write SQL with that plan in mind, not just the result.
 
-This skill covers only what Claude's defaults miss. Topics already handled by `managing-databases/postgres-querying.md` (LATERAL, CTE materialization, DISTINCT ON, EXPLAIN red flags, ROWS vs RANGE) are not repeated here.
+This skill covers only what the model's defaults miss, so the basics (LATERAL, CTE materialization, DISTINCT ON, EXPLAIN red flags, ROWS vs RANGE) are not covered here.
 
 ## Topic Navigation
 

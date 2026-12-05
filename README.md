@@ -93,7 +93,6 @@ Reusable development patterns:
 
 | Skill                                                    | Description                                                         |
 | -------------------------------------------------------- | ------------------------------------------------------------------- |
-| [managing-databases](skills/managing-databases/SKILL.md) | PostgreSQL, DuckDB, Parquet, and PGVector architecture              |
 | [managing-pipelines](skills/managing-pipelines/SKILL.md) | GitHub Actions CI/CD security, performance, and deployment patterns |
 | [writing-sql](skills/writing-sql/SKILL.md)               | SQL best practices and query optimization                           |
 
