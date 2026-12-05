@@ -3,7 +3,7 @@ model: anthropic/claude-sonnet-5-5
 delegates_to: [oracle]
 role: UI/UX specialist for intentional, polished user experiences
 delegate_when: >
-  Users see it and polish matters, responsive layouts, UX-critical components (forms, navigation, dashboards), visual consistency, animations and micro-interactions, landing pages, design system work.
+  User-facing UI where polish matters: responsive layouts, forms, navigation, dashboards, landing pages, animation and micro-interactions, visual consistency and design-system work.
 dont_delegate_when: >
   Backend logic with no visual component, quick prototypes where design doesn't matter yet.
 skills:

@@ -3,7 +3,7 @@ model: anthropic/claude-sonnet-5-5
 delegates_to: []
 role: External documentation and library research specialist
 delegate_when: >
-  Libraries with frequent API changes, complex APIs needing official examples, unfamiliar libraries, version-specific behavior, edge cases or advanced features, nuanced best practices.
+  An unfamiliar or fast-changing library, or version-specific behavior, edge cases, advanced features or best practices that need official docs and examples.
 dont_delegate_when: >
   Standard stable APIs like Array.map or fetch, general programming knowledge, info already in conversation, built-in language features.
 skills: []

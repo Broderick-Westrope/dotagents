@@ -3,7 +3,7 @@ model: anthropic/claude-opus-5-5
 delegates_to: []
 role: Strategic technical advisor for high-stakes decisions and complex debugging
 delegate_when: >
-  Genuinely uncertain about high-stakes architectural decisions, problems persist after 2+ fix attempts, need a second opinion with deeper reasoning, complex debugging with unclear root cause, security or data integrity decisions.
+  A high-stakes architecture, security or data-integrity decision you are genuinely unsure of, a bug with an unclear root cause or one that survived 2+ fix attempts, or a second opinion that needs deeper reasoning.
 dont_delegate_when: >
   Routine decisions, first bug fix attempt, straightforward tradeoffs, quick research or testing can answer the question.
 skills:
