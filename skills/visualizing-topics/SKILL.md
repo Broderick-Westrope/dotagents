@@ -1,6 +1,6 @@
 ---
 name: visualizing-topics
-description: "Interactive animated HTML explainer opened in the browser. Use for step-through controls, sliders, simulations or play/pause. A static diagram goes to visualizing-with-mermaid."
+description: "Interactive animated HTML explainer opened in the browser. Use for step-through controls, sliders, simulations or play/pause. A static diagram goes in a Mermaid code block."
 ---
 
 # Visualizing Topics
