@@ -46,7 +46,6 @@ Reusable development patterns:
 | Skill                                                                  | Description                                          |
 | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | [systematic-debugging](skills/systematic-debugging/SKILL.md)           | Four-phase debugging framework                       |
-| [debugging-report](skills/debugging-report/SKILL.md)                   | Structured write-up of a debugging investigation     |
 | [fixing-flaky-tests](skills/fixing-flaky-tests/SKILL.md)               | Diagnose and fix tests that fail concurrently        |
 | [condition-based-waiting](skills/condition-based-waiting/SKILL.md)     | Replace race conditions with polling                 |
 | [reading-logs](skills/reading-logs/SKILL.md)                           | Efficient log analysis using targeted search         |
@@ -60,9 +59,7 @@ Reusable development patterns:
 | [ts-style](skills/ts-style/SKILL.md)                                 | Plain TypeScript a Go developer can review in one read      |
 | [codebase-design](skills/codebase-design/SKILL.md)                   | Unlisted. Red flags, review severity and design comparison (Ousterhout, Fowler, Feathers) |
 | [surveying-architecture](skills/surveying-architecture/SKILL.md)     | Unlisted. Procedure behind `/survey-architecture`            |
-| [optimizing-performance](skills/optimizing-performance/SKILL.md)     | Measurement-driven optimization                             |
 | [handling-errors](skills/handling-errors/SKILL.md)                   | Error handling best practices                               |
-| [migrating-code](skills/migrating-code/SKILL.md)                     | Safe migration patterns for databases, APIs, and frameworks |
 
 **Design & Building:**
 
@@ -105,7 +102,6 @@ These are intended to be complementary to the Anvil builtin skills.
 | ------------------------------------------------------------------ | ---------------------------------------------------- |
 | [visualizing-with-mermaid](skills/visualizing-with-mermaid/SKILL.md) | Create professional technical diagrams             |
 | [visualizing-topics](skills/visualizing-topics/SKILL.md)           | Build interactive HTML visualizations with animation |
-| [post-mortem](skills/post-mortem/SKILL.md)                         | Review sessions to extract actionable improvements   |
 | [mining-corrections](skills/mining-corrections/SKILL.md)           | Mine past sessions for repeated corrections into a ledger |
 | [writing-for-agents](skills/writing-for-agents/SKILL.md)           | Write skills, commands, agents and memory files (adapted from [mattpocock/skills](https://github.com/mattpocock/skills), MIT) |
 
