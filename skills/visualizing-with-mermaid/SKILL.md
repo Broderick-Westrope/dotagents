@@ -50,6 +50,7 @@ description: Creates static Mermaid diagram code blocks with semantic styling an
 ## Layout
 
 **LR (left-to-right)**: Pipelines, architecture diagrams
+
 **TB (top-to-bottom)**: Hierarchies, decision flows
 
 Use **subgraphs** for: deployment boundaries, logical layers, team ownership, trust boundaries.

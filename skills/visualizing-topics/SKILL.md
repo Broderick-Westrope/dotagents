@@ -45,6 +45,7 @@ Think about what aspect of the topic makes it hard to understand, then pick the 
 Before writing any code, state in one sentence what the user should understand after interacting with this visualization. Everything else serves this insight.
 
 Bad: "This shows how Kafka works"
+
 Good: "This shows why consumer group rebalancing causes temporary processing pauses, and how partition assignment changes when consumers join or leave"
 
 ### 2. Pick Libraries (or Don't)

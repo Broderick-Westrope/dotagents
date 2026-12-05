@@ -5,8 +5,7 @@ argument_hint: "[test-command]"
 
 Run tests and analyze any failures.
 
-User arguments: $ARGUMENTS
-(If provided, use as the test command. Otherwise, auto-detect.)
+User arguments: $ARGUMENTS (if provided, use as the test command; otherwise auto-detect)
 
 **Step 1: Detect the test command** (if no custom command provided)
 - Check for package.json (yarn test or npm test)
@@ -16,6 +15,7 @@ User arguments: $ARGUMENTS
 - Check for go.mod (go test ./...)
 
 **Step 2: Run the tests**
+
 Execute the detected or provided test command.
 
 **Step 3: Analyze failures** (if any occur)
@@ -25,6 +25,7 @@ Execute the detected or provided test command.
 - Suggest fixes
 
 **Step 4: Report results**
+
 Provide a summary including:
 - Total tests run
 - Passed/failed/skipped counts

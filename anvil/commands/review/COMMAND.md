@@ -9,9 +9,7 @@ Run three code reviews in parallel: general reviews on Sonnet and Opus, plus a c
 
 ## Model Configuration
 
-Run `reviewer` twice for different model perspectives, and `convention-reviewer`
-once. The general reviews use explicit Sonnet and Opus overrides, because the two
-models find substantially different issues. The convention review uses Opus.
+Run `reviewer` twice for different model perspectives, and `convention-reviewer` once. The general reviews use explicit Sonnet and Opus overrides, because the two models find substantially different issues. The convention review uses Opus.
 
 | Reviewer | Agent | Model Override |
 |----------|-------|----------------|
@@ -19,9 +17,7 @@ models find substantially different issues. The convention review uses Opus.
 | Opus | `reviewer` | `anthropic/claude-opus-5-5` |
 | Convention | `convention-reviewer` | `anthropic/claude-sonnet-5-5` |
 
-Use exact `provider/model` IDs, not aliases like `opus`. An ID that does not
-resolve is ignored and the agent's configured model is used instead, so a stale
-pin degrades silently rather than erroring.
+Use exact `provider/model` IDs, not aliases like `opus`. An ID that does not resolve is ignored and the agent's configured model is used instead, so a stale pin degrades silently rather than erroring.
 
 ## Step 1: Determine Review Scope
 
@@ -83,6 +79,7 @@ Two findings match when they reference the **same file and line** (or overlappin
 ### Verdict logic
 
 Any reviewer requesting changes → merged verdict is **REQUEST CHANGES**.
+
 Only unanimous APPROVE across all surviving reviewers → **APPROVE**.
 
 ## Step 4: Present Unified Review
