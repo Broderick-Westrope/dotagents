@@ -29,7 +29,7 @@ Don't need all of these. Pick the 2-3 most relevant for the product type.
 
 ## Competitive Analysis (Feature-Level)
 
-This is lightweight, feature-level competitive review, not the deep market analysis that the **strategy-writer** skill handles.
+This is lightweight, feature-level competitive review, not deep market analysis.
 
 | What to capture | Why |
 |----------------|-----|

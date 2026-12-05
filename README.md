@@ -87,7 +87,6 @@ Reusable development patterns:
 | Skill                                                    | Description                                                                                               |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | [writer](skills/writer/SKILL.md)                         | Writing style guide with 7 personas (Architect, Engineer, PM, Marketer, Educator, Contributor, UX Writer) |
-| [strategy-writer](skills/strategy-writer/SKILL.md)       | Executive-quality strategic documents in Economist/HBR style                                              |
 | [documentation](skills/documentation/SKILL.md)           | Route to the right documentation approach (code comments, system docs, templates)                         |
 
 **Data & Infrastructure:**
