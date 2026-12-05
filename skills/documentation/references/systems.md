@@ -40,6 +40,7 @@ Every concept needs a concrete example.
 - **Always specify language** in code blocks
 - **Relative paths** for internal links
 - **Tables** for structured data with 3+ attributes
+- **Diagrams** for architecture and flows as a Mermaid code block
 
 ## Quality Checklist
 
@@ -64,4 +65,3 @@ For README, API endpoint, and file organization templates, see [templates.md](te
 ## Related Skills
 
 - **writer** - Writing style, tone, and voice (load The Engineer persona)
-- **visualizing-with-mermaid** - Architecture and flow diagrams

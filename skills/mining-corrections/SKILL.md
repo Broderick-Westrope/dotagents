@@ -1,6 +1,6 @@
 ---
 name: mining-corrections
-description: Mines past Anvil sessions for places where the user corrected the agent's style, conventions, architecture, scope or process, merges them into a correction ledger, and proposes the enforcement for each recurring theme. Use when the user asks for bulk reflection, a correction ledger, "what do I keep correcting", "mine my sessions", or a reflection on the current session.
+description: "Mines past sessions for user corrections into the correction ledger and proposes enforcement. Use for \"what do I keep correcting\", \"mine my sessions\", or a session reflection."
 ---
 
 # Mining corrections

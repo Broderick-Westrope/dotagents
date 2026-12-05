@@ -1,6 +1,6 @@
 ---
 name: onboarding-systems
-description: Teaches users how Go and TypeScript microservices work through guided, interactive explanations. Applies only when the user requests an explanation, walkthrough, or onboarding to build their own understanding, such as "explain how this service works", "walk me through the purchase flow", or "help me understand these entity relationships". Covers architecture, domain logic, state machines, persistence, and integrations within that teaching context. Does not apply to an agent's own questions, codebase exploration, or context gathering for planning, implementation, debugging, refactoring, or review. The agent needing to understand a system is not a teaching request from the user.
+description: "Teaches how a Go or TypeScript service works through guided explanation. Use only when the user asks to be taught (\"walk me through\", \"explain how this works\"), not for the agent's own exploration or planning."
 ---
 
 # Onboarding Systems

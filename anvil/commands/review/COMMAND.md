@@ -5,23 +5,15 @@ argument_hint: "[instructions]"
 
 Run three code reviews in parallel: general reviews on Sonnet and Opus, plus a convention review. Deduplicate and merge their findings into a single unified review.
 
-**Dispatch requirement:** The first reviewer dispatch must contain all three reviews in one parallel batch. Prepare all three calls before submitting any of them. Calling one reviewer, waiting for its result, then calling the next is a workflow failure, even if all three eventually run.
-
 ## Model Configuration
 
-Run `reviewer` twice for different model perspectives, and `convention-reviewer`
-once. The general reviews use explicit Sonnet and Opus overrides, because the two
-models find substantially different issues. The convention review uses Opus.
+Run `reviewer` twice for different model perspectives, and `convention-reviewer` once. The general reviews use explicit Sonnet and Opus overrides, because the two models find substantially different issues. The convention review uses Sonnet.
 
 | Reviewer | Agent | Model Override |
 |----------|-------|----------------|
 | Sonnet | `reviewer` | `anthropic/claude-sonnet-5-5` |
 | Opus | `reviewer` | `anthropic/claude-opus-5-5` |
 | Convention | `convention-reviewer` | `anthropic/claude-sonnet-5-5` |
-
-Use exact `provider/model` IDs, not aliases like `opus`. An ID that does not
-resolve is ignored and the agent's configured model is used instead, so a stale
-pin degrades silently rather than erroring.
 
 ## Step 1: Determine Review Scope
 
@@ -43,15 +35,13 @@ pin degrades silently rather than erroring.
 
 ## Step 2: Launch Multi-Model Review
 
-Finish shared scope discovery first, then construct one review prompt and all three `task` calls. The following list specifies the contents of a single batch, **not three sequential steps**:
+Finish shared scope discovery first, then construct one review prompt and dispatch all three `task` calls in one batch, in the same assistant message, before any reviewer result comes back:
 
 - `task(subagent_type="reviewer", model="anthropic/claude-sonnet-5-5")`: **Sonnet**, general review
 - `task(subagent_type="reviewer", model="anthropic/claude-opus-5-5")`: **Opus**, general review
 - `task(subagent_type="convention-reviewer", model="anthropic/claude-sonnet-5-5")`: **Convention**, convention compliance
 
-**Before dispatch, count the calls: exactly three, one per table row, with identical review instructions.** Emit all three `task` tool calls in the same assistant message. Do not send a standalone reviewer call, run a trial reviewer, or wait for any reviewer result before dispatching the others.
-
-Wait for the batch to finish before merging findings. Do not feed one reviewer's findings into another reviewer's prompt.
+Give all three identical review instructions. Wait for the batch to finish before merging findings. Do not feed one reviewer's findings into another reviewer's prompt.
 
 ### Failure handling
 
@@ -83,6 +73,7 @@ Two findings match when they reference the **same file and line** (or overlappin
 ### Verdict logic
 
 Any reviewer requesting changes → merged verdict is **REQUEST CHANGES**.
+
 Only unanimous APPROVE across all surviving reviewers → **APPROVE**.
 
 ## Step 4: Present Unified Review

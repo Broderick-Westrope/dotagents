@@ -1,13 +1,13 @@
 ---
 name: writing-sql
-description: Trains Claude to write SQL at Staff+ DBA level by targeting the non-obvious patterns Claude's defaults miss. Covers multi-column statistics for correlated predicates, operator class selection for index usage, aggregate FILTER patterns, keyset pagination, and the query anti-patterns that silently destroy production performance. Use when writing complex SQL, reviewing a query for correctness or performance, adding indexes, or optimizing a slow query.
+description: "SQL patterns the model's defaults miss: multi-column statistics, operator classes, aggregate FILTER, keyset pagination. Use when writing, reviewing or indexing SQL."
 ---
 
 # Writing SQL
 
 **Core principle:** Every query you write has an execution plan. Write SQL with that plan in mind, not just the result.
 
-This skill covers only what Claude's defaults miss. Topics already handled by `managing-databases/postgres-querying.md` (LATERAL, CTE materialization, DISTINCT ON, EXPLAIN red flags, ROWS vs RANGE) are not repeated here.
+This skill covers only what the model's defaults miss, so the basics (LATERAL, CTE materialization, DISTINCT ON, EXPLAIN red flags, ROWS vs RANGE) are not covered here.
 
 ## Topic Navigation
 

@@ -1,6 +1,6 @@
 ---
 name: planning-products
-description: Defines product features from a PM perspective before technical planning begins. Use when scoping new features, writing product specs, defining user problems, choosing what to build, researching existing patterns, or bridging the gap between strategy and implementation. Covers JTBD analysis, competitive research, UX/DX experience definition, and scope negotiation for consumer, B2B, and developer tool products.
+description: "Product feature definition (user problem, JTBD, scope) before technical planning. Use when scoping a feature or writing a product spec."
 ---
 
 # Planning Products
@@ -107,6 +107,5 @@ This skill's output feeds into other skills:
 - **Technical implementation:** The **grilling** skill turns the product spec into a design doc, and the user's `/build` command builds and challenges an early version from it
 - **UI/UX craft:** The **design** skill takes the experience requirements and produces the visual implementation
 - **Architecture decisions:** The **architecting-systems** skill takes the technical constraints from the spec and produces system design
-- **Strategy context:** The **strategy-writer** skill operates upstream, informing the "why this, why now" that feeds into discovery
 
 **Writing tone for specs and product docs:** Use the **writer** skill with The PM persona.

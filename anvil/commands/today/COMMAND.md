@@ -24,7 +24,7 @@ Done when you can state the target day, the mode, whether it's a re-plan, and si
 
 Run these in one message:
 
-- **GitHub:** `"<command dir>/github.py" <since UTC>` (the directory of this `COMMAND.md` location; quote it) (about 20 seconds). It prints review requests on Brodie (direct, then team), his open PRs, PRs assigned to him (Gertrude's), his PRs closed since, and PRs mentioning him, with review decision, CI, unresolved threads, conflicts, and who reviewed or commented since (people and bots apart).
+- **GitHub:** `"<command dir>/github.py" <since UTC>` (about 20 seconds). It prints review requests on Brodie (direct, then team), his open PRs, PRs assigned to him (Gertrude's), his PRs closed since, and PRs mentioning him, with review decision, CI, unresolved threads, conflicts, and who reviewed or commented since (people and bots apart).
 - **Linear** (MCP): `list_issues` assigned to `me`, newest first (the first page is enough; it returns done and canceled issues too, so drop those), keeping status, milestone and delegate; `list_milestones` for project P-EN-1298 (target dates); and anything updated since that mentions him if the MCP can filter it cheaply.
 - **Slack** (MCP `slack_search_public_and_private`, his user ID `U09ML42RZNG`). Keep it light, three searches, `response_format: concise`:
   - `filters: "is:saved"`, `sort: timestamp`: his saved items. Slack has split saved from its to-do list and the MCP may only see one of them; if what comes back looks stale, say so once in the brief rather than digging.

@@ -8,7 +8,6 @@ dont_delegate_when: >
   General code review (use reviewer), architectural decisions (use oracle),
   spec review (use devils-advocate).
 delegates_to: []
-routing_hint: "Route convention compliance review to @convention-reviewer."
 tools:
   - "!edit"
   - "!multiedit"

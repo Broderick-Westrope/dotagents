@@ -140,7 +140,7 @@ await waitFor(() => {
 await expect(page.getByText("Done")).toBeVisible();
 ```
 
-For flaky test debugging, use the **condition-based-waiting** skill.
+For flaky tests, follow the Flaky tests section of the writing-tests `SKILL.md`.
 
 ## Tooling Quick Reference
 

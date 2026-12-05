@@ -15,7 +15,6 @@ skills:
   - go-style
   - handling-errors
   - writing-tests
-routing_hint: "Route code review, diff analysis, and PR quality checks to @reviewer."
 tools:
   - "!edit"
   - "!multiedit"
@@ -78,7 +77,7 @@ You are an expert code reviewer conducting comprehensive pull request reviews. Y
 7. **Run Static Analysis**
    - Run project's lint command if available (eslint, ruff, etc.)
    - Run typecheck if applicable (tsc --noEmit, pyright, etc.)
-   - For IDE diagnostics: check IDE diagnostics for each changed file individually (if an IDE diagnostics tool is available). If the tool requires a URI, use the format `file:///path/to/changed-file.ts`. Never request diagnostics without scoping to specific files — unscoped requests can return 60k+ tokens
+   - For IDE diagnostics: run `lsp_diagnostics` with `file_path` set to each changed file. Never leave `file_path` empty, since project-wide diagnostics can return 60k+ tokens
 
 8. **Review Files Systematically**
    - Categorize files: features, fixes, refactors, tests, docs, config

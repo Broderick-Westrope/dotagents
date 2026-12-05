@@ -1,6 +1,6 @@
 ---
 name: writer
-description: Writing style and tone guide for human-sounding content. Use when writing documentation, READMEs, commit messages, PR descriptions, GitHub review comments and replies, blog posts, or any user-facing content.
+description: "Writing style and tone guide for human-sounding content. Use when writing commit messages, PR descriptions, GitHub review comments and replies, blog posts, or any user-facing content."
 ---
 
 # Writing Style Guide
@@ -14,11 +14,9 @@ Writing that sounds like a real person wrote it, not a corporate committee or an
 | Technical docs, API refs, READMEs, code explanations         | **The Engineer**        | `references/engineer.md`    |
 | ADRs, design docs, architecture docs, tradeoff analyses      | **The Architect**       | `references/architect.md`   |
 | Strategy docs, analysis, product specs, roadmaps             | **The PM**              | `references/pm.md`          |
-| Landing pages, pitch decks, vision docs, blog posts          | **The Marketer**        | `references/marketer.md`    |
 | Tutorials, onboarding, walkthroughs, getting started         | **The Educator**        | `references/educator.md`    |
 | Commit messages, PRs, changelogs, release notes              | **The Contributor**     | `references/contributor.md` |
 | Cold outreach, intros, customer discovery, validation emails | **The Outreach Writer** | `references/outreach.md`    |
-| Error messages, UI copy, notifications, empty states         | **The UX Writer**       | `references/ux-writer.md`   |
 | Reddit replies, forum comments, casual DMs, social replies   | **The Poster**          | `references/poster.md`      |
 | GitHub review comments, approvals, PR and issue replies      | **The Reviewer**        | `references/reviewer.md`    |
 
@@ -114,13 +112,6 @@ Unless specifically requested.
 - Creating roadmaps or specs
 - Comparing options with a recommendation
 
-**Load The Marketer when:**
-
-- Writing landing pages or pitch content
-- Creating vision documents
-- Writing blog posts for external audiences
-- Any customer-facing content that needs to compel
-
 **Load The Educator when:**
 
 - Writing tutorials or walkthroughs
@@ -147,10 +138,3 @@ Unless specifically requested.
 - Composing validation-phase communications
 - Reaching out to potential users, advisors, or domain experts
 - Writing follow-up sequences for outreach
-
-**Load The UX Writer when:**
-
-- Writing error messages
-- Creating UI copy (buttons, labels, tooltips)
-- Writing notifications or alerts
-- Crafting empty states or loading messages

@@ -36,7 +36,7 @@ Use a worktree on a feature branch (see **using-git-worktrees**). When the desig
 
 - Read the code you will touch and follow its existing patterns. Load the matching style skills (e.g. **go-style**).
 - Build the thinnest complete path first: one slice through every layer that works end to end. Then widen it. A tracer bullet, as in _The Pragmatic Programmer_.
-- Follow `references/test-driven-development.md` (relative to this command's location) for each slice. Stop at green. Structural cleanup happens when refining in step 5.
+- Follow `references/test-driven-development.md` for each slice. Stop at green. Structural cleanup happens when refining in step 5.
 - Commit as you go, one commit per logical step, creating a history as you go.
 - Build the first slice yourself. For large changes, build slice by slice, and hand further slices to **fixer** subagents when that's faster than building them yourself. Run them in parallel only when they touch separate areas. Each slice goes through steps 3 to 5 before the next one depends on it.
 
@@ -75,7 +75,7 @@ Load **verification-before-completion** and exercise the change locally as it de
 
 ### 7. Agent code review
 
-Read `../review/COMMAND.md` relative to this command's location and follow it. Treat its `$ARGUMENTS` as "the full branch diff against `<base>`", so skip its scope questions. Treat every finding as a candidate for change, Suggestions included: severity orders the work, and a suggestion gets fixed like any other. Fix each one without asking (yourself or via **fixer**), making the smallest fix that resolves it and preferring one that deletes code, and commit each fix separately (don't amend earlier commits). When a fix would make the change worse, record the concrete reason under **Decisions** in the build note instead. Then re-run the review as that command says whenever it requested changes or your fixes changed the work. After three review passes, move on to step 8 and list the findings the last pass raised, since nobody has reviewed their fixes. Reviewers check structure again with fresh eyes, since authors miss their own mistakes.
+Read `../review/COMMAND.md` and follow it. Treat its `$ARGUMENTS` as "the full branch diff against `<base>`", so skip its scope questions. Treat every finding as a candidate for change, Suggestions included: severity orders the work, and a suggestion gets fixed like any other. Fix each one without asking (yourself or via **fixer**), making the smallest fix that resolves it and preferring one that deletes code, and commit each fix separately (don't amend earlier commits). When a fix would make the change worse, record the concrete reason under **Decisions** in the build note instead. Then re-run the review as that command says whenever it requested changes or your fixes changed the work. After three review passes, move on to step 8 and list the findings the last pass raised, since nobody has reviewed their fixes. Reviewers check structure again with fresh eyes, since authors miss their own mistakes.
 
 ### 8. Human code review
 

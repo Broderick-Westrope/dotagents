@@ -18,8 +18,7 @@ wtp keeps worktrees under `~/Library/Application Support/wtp/worktrees/<host-or-
 A linked worktree's `.git` is a **file**. Match on files only, and prune dependency directories, which contain their own `.git` directories (Terraform modules, vendored packages):
 
 ```bash
-ROOT="$HOME/Library/Application Support/wtp/worktrees"
-find "$ROOT" \( -name node_modules -o -name .terraform -o -name vendor \) -prune -o -type f -name .git -print
+find ~/"Library/Application Support/wtp/worktrees" \( -name node_modules -o -name .terraform -o -name vendor \) -prune -o -type f -name .git -print
 ```
 
 Apply the `$ARGUMENTS` filter to the paths, then report how many worktrees you found.

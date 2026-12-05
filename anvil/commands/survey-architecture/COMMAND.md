@@ -6,4 +6,4 @@ skills: [surveying-architecture, codebase-design]
 
 Survey the architecture of: `$ARGUMENTS`
 
-If `$ARGUMENTS` is empty, find hotspots across the repo and ask the user which area to survey. Follow the **surveying-architecture** skill.
+If `$ARGUMENTS` is empty, find hotspots across the repo and ask the user which area to survey.

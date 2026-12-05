@@ -8,9 +8,6 @@ dont_delegate_when: >
   Adding a single test to existing coverage, the change is trivial enough that the orchestrator can write the test inline.
 skills:
   - writing-tests
-  - fixing-flaky-tests
-  - condition-based-waiting
-routing_hint: "Route comprehensive test strategy, coverage analysis, and flaky-test diagnosis to @tester."
 tools:
   - "!edit"
   - "!multiedit"
@@ -50,7 +47,7 @@ You think about behavior, not implementation. You test contracts — what should
 
 ## For Flaky Tests
 
-Load the **fixing-flaky-tests** and **condition-based-waiting** skills. Diagnose before fixing: is it timing, ordering, shared state, or external dependency? Document the root cause, not just the fix.
+Follow the **writing-tests** skill's Flaky tests section, and report the root cause alongside the fix.
 
 ## Output Format
 

@@ -1,6 +1,6 @@
 ---
 name: design
-description: Enforces precise, minimal design for dashboards and admin interfaces. Use when building SaaS UIs, data-heavy interfaces, or any product needing Jony Ive-level craft.
+description: "Precise, minimal design for dashboards and data-heavy admin UIs."
 ---
 
 # Design Principles

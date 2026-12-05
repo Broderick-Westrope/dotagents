@@ -61,7 +61,7 @@ Test through the module's public surface. In Go that means an external test pack
 | ------------------------------- | --------------------------- |
 | Testing mock calls              | Test actual outcome         |
 | Test-only methods in production | Move to test utilities      |
-| `sleep(500)`                    | Use condition-based waiting |
+| `sleep(500)`                    | Poll for the condition      |
 | Asserting on internal state     | Assert on observable output |
 | Incomplete mocks                | Mirror real API completely  |
 
@@ -79,7 +79,15 @@ Test through the module's public surface. In Go that means an external test pack
 - **Python**: See [references/python.md](references/python.md)
 - **Go**: See [references/go.md](references/go.md)
 
-For flaky tests with timing issues, use the **condition-based-waiting** skill.
+## Flaky tests
+
+Name the root cause before fixing. Run the test 10 times alone, then 10 times with the suite, and read the error:
+
+- **Random timing failures** mean a race. Wait for the condition, never a duration: the framework's built-in first (Testing Library `findBy`/`waitFor`, Playwright auto-waiting, `asyncio.wait_for`), else a poll every ~50ms that re-reads state inside the loop and times out naming what it waited for. A fixed delay is right only when the test checks timed behaviour (debounce, ticks): wait for the trigger first, derive the delay from the known interval, and comment why.
+- **The same error every time with the suite** means shared state. Give each test its own: transaction or savepoint rollback for the database, fresh singletons, reset module state and mocks, save and restore env vars, temp directories for files.
+- **Port, file-lock or connection errors** mean a resource conflict. Make resources unique per test or worker: listen on port 0 and read the assigned port, one database per parallel worker (pytest-xdist `worker_id`), temp paths.
+
+The fix holds when the test passes 20 runs in a row and the suite passes serially and then in parallel.
 
 ---
 
