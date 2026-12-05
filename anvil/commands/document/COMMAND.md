@@ -99,13 +99,3 @@ LOCATION STANDARDS:
 | Guides/How-to | /docs/guides/ | {topic}.md |
 </prompt_instructions>
 
-## Examples
-
-| Input                                                  | Routes To     |
-| ------------------------------------------------------ | ------------- |
-| `/document src/utils/auth.ts`                          | direct        |
-| `/document clean up code comments in unstaged changes` | direct        |
-| `/document README`                                     | fixer         |
-| `/document API docs for /users endpoint`               | fixer         |
-| `/document clean up comments in parser.py`             | direct        |
-| `/document architecture overview`                      | fixer         |
