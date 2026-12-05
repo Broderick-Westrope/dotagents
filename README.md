@@ -81,11 +81,10 @@ Reusable development patterns:
 | [writer](skills/writer/SKILL.md)                         | Writing style guide with personas for engineering, architecture, PM, teaching, commits, outreach, posts and reviews |
 | [documentation](skills/documentation/SKILL.md)           | Route to the right documentation approach (code comments, system docs, templates)                         |
 
-**Data & Infrastructure:**
+**Data:**
 
 | Skill                                                    | Description                                                         |
 | -------------------------------------------------------- | ------------------------------------------------------------------- |
-| [managing-pipelines](skills/managing-pipelines/SKILL.md) | GitHub Actions CI/CD security, performance, and deployment patterns |
 | [writing-sql](skills/writing-sql/SKILL.md)               | SQL best practices and query optimization                           |
 
 **Git & Code Review Workflow:**
