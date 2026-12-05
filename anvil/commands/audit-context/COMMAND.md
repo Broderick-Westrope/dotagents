@@ -9,8 +9,6 @@ Analyze the codebase to identify documentation gaps, collect human knowledge, an
 
 ### Step 1: Locate the Memory File
 
-Anvil reads `AGENTS.md`, `ANVIL.md`, `CLAUDE.md`, and `GEMINI.md` as repository memory files.
-
 **If `$ARGUMENTS` is provided:**
 - Use the provided path
 
@@ -85,6 +83,7 @@ Please answer with: `1: [your answer]` or `Q1: [your answer]` format, or just pr
 - Allow multi-line answers
 - Track which questions got answers vs were skipped
 - Be flexible with formatting (users may answer in various styles)
+- If every question was skipped, offer the full gap analysis instead; if declined, exit without changes
 
 ### Step 5: Generate Enhanced Sections
 
@@ -149,30 +148,3 @@ The enhanced memory file now includes human context on:
 Run `/audit-context` again anytime to identify new gaps.
 ```
 
-## Error Handling
-
-**If the memory file path is invalid:**
-- Show error: "Memory file not found at ${PATH}"
-- Ask user to provide correct path or create new file
-
-**If analysis fails:**
-- Show error: "Failed to analyze codebase"
-- Check if project root is correct
-- Verify codebase has analyzable files
-
-**If user skips all questions:**
-- Ask: "All questions were skipped. Would you like to see the full gap analysis instead?"
-- If yes, display the complete analysis
-- If no, exit without changes
-
-**If `edit`/`write` fails:**
-- Show error with file path and permission issue
-- Ask user to check file permissions
-- Offer to output generated sections to stdout instead
-
-## Notes
-
-- Questions are limited to 5-7 to respect user time
-- Users can skip any question - partial information is valuable
-- Generated content is marked with HTML comments for tracking
-- Adapt question relevance to project type (CLI vs web app vs library)
