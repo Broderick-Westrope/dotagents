@@ -1,7 +1,6 @@
 ---
 name: refactoring-code
 description: Improves code structure while preserving behavior through test verification. Use when cleaning up code, reducing duplication, simplifying complexity, or reorganizing modules.
-argument-hint: "<file-path-or-pattern>"
 ---
 
 # Refactoring Code
