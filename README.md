@@ -14,20 +14,11 @@ Quick workflows for everyday development tasks:
 
 | Command                                                     | Description                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------ |
-| [/test](anvil/commands/test/COMMAND.md)                     | Run tests and analyze failures                                     |
-| [/explain](anvil/commands/explain/COMMAND.md)               | Break down code or concepts                                        |
 | [/explain-ts](anvil/commands/explain-ts/COMMAND.md)         | Explain TypeScript code or a TS diff to a Go developer             |
-| [/debug](anvil/commands/debug/COMMAND.md)                   | Start a systematic debugging session                               |
-| [/optimize](anvil/commands/optimize/COMMAND.md)             | Find and fix performance issues                                    |
-| [/refactor](anvil/commands/refactor/COMMAND.md)             | Refactor code following best practices                             |
 | [/review](anvil/commands/review/COMMAND.md)                 | Multi-model code review with deduplicated findings                 |
 | [/review-guide](anvil/commands/review-guide/COMMAND.md)     | Write a REVIEW_GUIDE.md that explains a change and orders its files |
-| [/fix-issue](anvil/commands/fix-issue/COMMAND.md)           | Fix a GitHub issue by number                                       |
-| [/document](anvil/commands/document/COMMAND.md)             | Create or improve documentation                                    |
 | [/grill](anvil/commands/grill/COMMAND.md)                   | Think through a feature and write a design doc                     |
 | [/build](anvil/commands/build/COMMAND.md)                   | Build an early version, then challenge and review the diff         |
-| [/audit-context](anvil/commands/audit-context/COMMAND.md)   | Identify knowledge gaps in project context and collect human input |
-| [/post-mortem](anvil/commands/post-mortem/COMMAND.md)       | Review a session to assess execution and extract improvements      |
 | [/wtp-pruning](anvil/commands/wtp-pruning/COMMAND.md)       | Classify wtp worktrees and flag the stale ones                     |
 | [/coordinate](anvil/commands/coordinate/COMMAND.md)         | Check a Linear story across PRs and preview guidance for its workers |
 | [/pr-triage](anvil/commands/pr-triage/COMMAND.md)           | Sort your open PRs into merge, chase, refine, open, rework and close |
@@ -154,21 +145,13 @@ The root `anvil-plugin.json` points Anvil at `skills/`, `anvil/commands/`, and `
 ### Verify Installation
 
 ```bash
-/explain README.md
+/review
 @reviewer
 ```
 
 ---
 
 ## Usage Examples
-
-**Fix failing tests:**
-
-```bash
-/test
-# If complex, escalate:
-/debug
-```
 
 **Review before merge:**
 
@@ -187,12 +170,11 @@ The root `anvil-plugin.json` points Anvil at `skills/`, `anvil/commands/`, and `
 
 ```bash
 /survey-architecture internal/agent   # ranked candidates with evidence
-/refactor internal/agent/agent.go     # act on one candidate
 ```
 
 ### Commands vs Skills vs Agents
 
-- **Commands** (`/test`, `/review`) are quick shortcuts for routine tasks
+- **Commands** (`/review`, `/grill`) are quick shortcuts for routine tasks
 - **Skills** (`writing-tests`) are reusable workflows that guide specific development patterns
 - **Agents** (`@oracle`, `@fixer`) are specialists the orchestrator delegates to
 
