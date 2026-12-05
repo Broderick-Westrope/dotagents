@@ -79,9 +79,9 @@ Read `../review/COMMAND.md` and follow it. Treat its `$ARGUMENTS` as "the full b
 
 ### 8. Human code review
 
-Stop and hand over to the user with the worktree path, the branch, and the build note rewritten as a draft PR description. Wait for their review. Don't push, merge, or open a PR unless they ask.
+Stop and hand over to the user with the worktree path, the branch, and the build note rewritten as a draft PR description. End the hand-over with the options from **finishing-a-development-branch** (merge locally, open a PR, land it, keep, discard), so they can reply with one. Wait for their review. Don't push, merge, or open a PR unless they ask.
 
-Once they approve, use **finishing-a-development-branch**. If they choose to open a pull request, use the draft from the build note as the body and follow the repository's PR conventions (**euc-pr-guidelines** in Eucalyptus repos). Then delete the build note.
+Once they approve, use **finishing-a-development-branch**. If they choose to open or land a pull request, use the draft from the build note as the body and follow the repository's PR conventions (**euc-pr-guidelines** in Eucalyptus repos). Then delete the build note.
 
 ## Changes That Are Expensive to Reverse
 
