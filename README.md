@@ -46,8 +46,6 @@ Reusable development patterns:
 | Skill                                                                  | Description                                          |
 | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | [systematic-debugging](skills/systematic-debugging/SKILL.md)           | Four-phase debugging framework                       |
-| [fixing-flaky-tests](skills/fixing-flaky-tests/SKILL.md)               | Diagnose and fix tests that fail concurrently        |
-| [condition-based-waiting](skills/condition-based-waiting/SKILL.md)     | Replace race conditions with polling                 |
 | [reading-logs](skills/reading-logs/SKILL.md)                           | Efficient log analysis using targeted search         |
 
 **Code Quality:**
