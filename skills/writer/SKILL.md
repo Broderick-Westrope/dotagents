@@ -85,6 +85,7 @@ Unless specifically requested.
 - **Short paragraphs** - 3-4 sentences max
 - **Tables for comparisons** - Not prose
 - **Whitespace** - Let it breathe
+- **Followable references** - Write a PR, ticket, doc or commit reference as a link the reader can open, and put a heading or section name you point at in quotes (see "Merge gates" in `AGENTS.md`), so the reader can find it without guessing where it starts and ends
 - **One line per paragraph** - In Markdown (docs, READMEs, prompts, skills), write each paragraph and each list item as a single line and let the editor wrap it, the way a person types. Fixed-width wraps render the same, but every edit reflows the lines after it into a noisy diff, and the raw file is harder to read. Commit message bodies keep git's 72-column wrap.
 
 ---
