@@ -1,6 +1,7 @@
 ---
 description: Check whether a Linear story's PRs fit together and propose guidance for its workers
 argument_hint: "<Linear story ID or URL>"
+interactive: true
 ---
 
 Coordinate `$ARGUMENTS`, one Linear story with existing work items. If the target is missing or is a milestone, ask which story to inspect. You judge whether sibling PRs fit together; Gertrude implements work and the control plane schedules it. Work on demand. The only writes are approved Linear comments and, after the pilot, child description addenda. A reply may wake a worker; leave assignments, states, branches and PRs alone.

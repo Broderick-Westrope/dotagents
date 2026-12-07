@@ -58,9 +58,14 @@ def has_table(conn, name):
 
 
 def session_rows(conn, window):
+    # Every chief session is skipped, including ones `--chief --fresh` has
+    # replaced, which no longer carry the mark but still own leads.
     chief_filter = ""
-    if has_table(conn, "chief_session"):
-        chief_filter = " and id not in (select session_id from chief_session)"
+    if has_table(conn, "chief_session") and has_table(conn, "leads"):
+        chief_filter = (
+            " and id not in (select session_id from chief_session)"
+            " and id not in (select chief_session_id from leads)"
+        )
     return conn.execute(
         "select id, title, working_dir, message_count, created_at, updated_at, 0 as is_lead from sessions"
         " where (parent_session_id is null or parent_session_id = '') and workflow_run_id = ''"
