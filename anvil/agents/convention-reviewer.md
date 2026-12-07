@@ -1,5 +1,6 @@
 ---
 model: anthropic/claude-sonnet-5-5
+reasoning_effort: xhigh
 role: Convention compliance reviewer for code changes
 delegate_when: >
   Convention-focused code review, checking changes against project standards,

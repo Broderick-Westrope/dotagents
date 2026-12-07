@@ -1,18 +1,18 @@
 ---
-description: Multi-model code review with Sonnet and Opus general reviewers plus a convention reviewer in parallel, deduplicates findings
+description: Multi-model code review with Sonnet and GPT-6.1 Terra general reviewers plus a convention reviewer in parallel, deduplicates findings
 argument_hint: "[instructions]"
 ---
 
-Run three code reviews in parallel: general reviews on Sonnet and Opus, plus a convention review. Deduplicate and merge their findings into a single unified review.
+Run three code reviews in parallel: general reviews on Sonnet and Terra, plus a convention review. Deduplicate and merge their findings into a single unified review.
 
 ## Model Configuration
 
-Run `reviewer` twice for different model perspectives, and `convention-reviewer` once. The general reviews use explicit Sonnet and Opus overrides, because the two models find substantially different issues. The convention review uses Sonnet.
+Run `reviewer` twice for different model perspectives, and `convention-reviewer` once. The general reviews use explicit Sonnet and Terra overrides, because models from different labs find substantially different issues. The convention review uses Sonnet.
 
 | Reviewer | Agent | Model Override |
 |----------|-------|----------------|
 | Sonnet | `reviewer` | `anthropic/claude-sonnet-5-5` |
-| Opus | `reviewer` | `anthropic/claude-opus-5-5` |
+| Terra | `reviewer` | `openai/gpt-6.1-terra` |
 | Convention | `convention-reviewer` | `anthropic/claude-sonnet-5-5` |
 
 ## Step 1: Determine Review Scope
@@ -38,7 +38,7 @@ Run `reviewer` twice for different model perspectives, and `convention-reviewer`
 Finish shared scope discovery first, then construct one review prompt and dispatch all three `task` calls in one batch, in the same assistant message, before any reviewer result comes back:
 
 - `task(subagent_type="reviewer", model="anthropic/claude-sonnet-5-5")`: **Sonnet**, general review
-- `task(subagent_type="reviewer", model="anthropic/claude-opus-5-5")`: **Opus**, general review
+- `task(subagent_type="reviewer", model="openai/gpt-6.1-terra")`: **Terra**, general review
 - `task(subagent_type="convention-reviewer", model="anthropic/claude-sonnet-5-5")`: **Convention**, convention compliance
 
 Give all three identical review instructions. Wait for the batch to finish before merging findings. Do not feed one reviewer's findings into another reviewer's prompt.
@@ -65,8 +65,8 @@ Two findings match when they reference the **same file and line** (or overlappin
 
 | Scenario | Action |
 |----------|--------|
-| Multiple reviewers found the same issue | Single entry, mark with combined attribution (e.g. `[Sonnet + Opus]`, `[Opus + Convention]`, `[Sonnet + Opus + Convention]`) — higher confidence |
-| Only one reviewer found it | Single entry, mark with `[Sonnet]`, `[Opus]`, or `[Convention]` |
+| Multiple reviewers found the same issue | Single entry, mark with combined attribution (e.g. `[Sonnet + Terra]`, `[Terra + Convention]`, `[Sonnet + Terra + Convention]`) — higher confidence |
+| Only one reviewer found it | Single entry, mark with `[Sonnet]`, `[Terra]`, or `[Convention]` |
 | Reviewers disagree on severity | Use the higher severity, note the disagreement |
 | Reviewers contradict each other | Include both perspectives inline, let user decide |
 
@@ -88,17 +88,17 @@ Output the merged review using this format:
 - **Files changed**: X files (+Y/-Z lines)
 - **Change type**: [Feature | Bug Fix | Refactor | Enhancement]
 - **Scope**: [Brief 1-2 sentence description]
-- **Reviewers**: Sonnet + Opus + Convention (parallel; list only completed reviews)
+- **Reviewers**: Sonnet + Terra + Convention (parallel; list only completed reviews)
 - **Agreement**: X of Y findings confirmed by multiple reviewers
 
 ## Critical Issues
 
-- `[Sonnet + Opus]` `file.ts:123` - [Issue description]
-- `[Opus]` `file.ts:456` - [Issue only Opus caught]
+- `[Sonnet + Terra]` `file.ts:123` - [Issue description]
+- `[Terra]` `file.ts:456` - [Issue only Terra caught]
 
 ## Important Issues
 
-- `[Sonnet + Opus]` `file.ts:789` - [Issue description]
+- `[Sonnet + Terra]` `file.ts:789` - [Issue description]
 - `[Convention]` `file.ts:012` - [Convention violation only the convention reviewer caught]
 
 ## Product & UX Issues
@@ -141,8 +141,8 @@ After presenting the unified review:
    a. Extract all Critical and Important issues into a checklist:
    ```
    Review Findings - [branch/scope]:
-   - [ ] [CRITICAL] [Sonnet + Opus] file.ts:123 - Description
-   - [ ] [IMPORTANT] [Opus] file.ts:456 - Description
+   - [ ] [CRITICAL] [Sonnet + Terra] file.ts:123 - Description
+   - [ ] [IMPORTANT] [Terra] file.ts:456 - Description
    - [ ] [IMPORTANT] [Convention] file.ts:789 - Description
    ```
 
