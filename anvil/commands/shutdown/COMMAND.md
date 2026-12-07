@@ -1,6 +1,7 @@
 ---
 description: "End-of-day shutdown: record what moved, what didn't and why, and the first thing for next time, so you can switch off"
 argument_hint: "[optional: your notes on the day, dictated or rough]"
+user_only: true
 ---
 
 The point of a shutdown is that Brodie can stop thinking about work: every thread he touched has its next step written down, so `/today` can pick them up without him remembering. Run when he asks; it's occasional, and `/today` reconstructs the day from GitHub, Linear and Slack when it wasn't run. It edits only `days/` in the hub and `agentic-pipeline/in-flight.md`'s Next cells, and posts nothing. Relative paths below are from `~/dev/topics`, the hub, whatever directory the session started in. Brodie's notes, if any: $ARGUMENTS

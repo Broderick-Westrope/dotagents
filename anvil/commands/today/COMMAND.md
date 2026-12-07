@@ -1,6 +1,7 @@
 ---
 description: "Start-of-day brief: what changed while you were away, and the few things to focus on today (or the next workday)"
 argument_hint: "[optional: how you're feeling, time you have, or anything already on your mind]"
+user_only: true
 ---
 
 Brodie switches off outside work hours, so this brief is the bridge back in: it rebuilds where every thread stands from live state and picks the few things worth his day. It is read-only everywhere except `~/dev/topics/days/`: it changes no PR, ticket, Slack message or topic file, and it posts nothing; the one other write is the background upkeep in step 5 (the leftover-session sweep and any topic health checks last night couldn't run). Relative paths below are from `~/dev/topics`, the hub, whatever directory the session started in. Brodie's notes, if any: $ARGUMENTS
