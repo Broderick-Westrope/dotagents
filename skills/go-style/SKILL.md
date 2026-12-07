@@ -124,6 +124,10 @@ Either way, never put patient data, PII, or secrets in errors or span tags.
 - Follow the repo's assertion library. Most use testify `require`.
 - Don't copy loop variables (`tc := tc`). Go 1.22 made it unnecessary.
 
+## Assignments
+
+Assign one variable per line, so a reader sees what each variable gets without counting commas: write `trigger = "feedback"` and `number = pr.Number` as two lines, not `trigger, number = "feedback", pr.Number`. A call that returns several values (`owner, name, _ := strings.Cut(repo, "/")`, `v, err := f()`) stays on one line.
+
 ## Comment Width
 
 gofmt sets no line width and rewraps no comments, so the width is the author's. Write a comment as one line when it fits in 80 columns. Wrap longer ones at 80, and rewrap the whole comment when you edit it.
