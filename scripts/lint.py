@@ -23,7 +23,7 @@ MAX_DESCRIPTION_BYTES = 300
 # internal/agent/prompt/agents.go agentFrontmatter), plus the
 # autoload-* keys the skill-autoload-paths PreToolUse hook reads.
 SKILL_KEYS = {"name", "description", "license", "compatibility", "metadata", "unlisted", "autoload-paths", "autoload-repos"}
-COMMAND_KEYS = {"description", "argument_hint", "skills"}
+COMMAND_KEYS = {"description", "argument_hint", "skills", "user_only", "chief", "interactive"}
 AGENT_KEYS = {"delegates_to", "role", "delegate_when", "dont_delegate_when", "model", "reasoning_effort", "think", "tools", "skills", "mcps", "routing_hint", "branch_summarizer"}
 
 # Skills that live outside this repo: Anvil's builtins

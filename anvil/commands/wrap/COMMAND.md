@@ -1,6 +1,7 @@
 ---
 description: "End this session: record everything worth keeping in the right topic, then close the session and its herdr tab"
 argument_hint: "[note] what happened since, e.g. merged, opened for review"
+user_only: true
 ---
 
 Brodie is done with this session. His note on what happened since, if any: $ARGUMENTS

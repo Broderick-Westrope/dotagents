@@ -1,6 +1,7 @@
 ---
 description: Get back up to speed on a long session - where it stands, what's next and why
 argument_hint: "[focus]"
+chief: follow
 ---
 
 The user has lost track of this session. They read only the top of a reply, so give them the few things they need to steer the next step, and nothing else. `$ARGUMENTS`, if given, narrows the sitrep to that thread.

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Nightly sweep: wrap up Anvil sessions nobody wrapped.
 
-Finds top-level sessions that have been idle for a while and have activity the
-ledger hasn't covered, writes a transcript extract of the uncovered part (user
-and assistant text only; no tool calls, outputs or reasoning), and runs the
-wrap-up procedure on each extract in a fresh non-interactive session.
+Finds top-level sessions, and unclosed leads of an Anvil chief, that have been
+idle for a while and have activity the ledger hasn't covered, writes a
+transcript extract of the uncovered part (user and assistant text only; no tool
+calls, outputs or reasoning), and runs the wrap-up procedure on each extract in
+a fresh non-interactive session. The chief's own session is never wrapped: its
+messages are mostly lead notices, which the leads' wraps already cover.
 
   sweep                  run it
   sweep --dry-run        list what would be wrapped, run nothing
@@ -24,6 +26,7 @@ import hublib  # noqa: E402
 
 MIN_MESSAGES = 6
 MIN_USER_TURNS = 2
+MIN_LEAD_USER_TURNS = 1
 IDLE_SECONDS = 3 * 3600
 REWRAP_GRACE_SECONDS = 120
 MAX_MESSAGE_CHARS = 6000
@@ -49,15 +52,53 @@ def excluded(working_dir):
     return any(pattern.search(working_dir or "") for pattern in EXCLUDED_DIR_PATTERNS)
 
 
+def has_table(conn, name):
+    row = conn.execute("select 1 from sqlite_master where type = 'table' and name = ?", (name,)).fetchone()
+    return row is not None
+
+
+def session_rows(conn, window):
+    # Every chief session is skipped, including ones `--chief --fresh` has
+    # replaced, which no longer carry the mark but still own leads.
+    chief_filter = ""
+    if has_table(conn, "chief_session") and has_table(conn, "leads"):
+        chief_filter = (
+            " and id not in (select session_id from chief_session)"
+            " and id not in (select chief_session_id from leads)"
+        )
+    return conn.execute(
+        "select id, title, working_dir, message_count, created_at, updated_at, 0 as is_lead from sessions"
+        " where (parent_session_id is null or parent_session_id = '') and workflow_run_id = ''"
+        " and message_count >= ? and updated_at >= ? and updated_at <= ?" + chief_filter,
+        (MIN_MESSAGES,) + window,
+    ).fetchall()
+
+
+def lead_rows(conn, window):
+    """Unclosed leads, read only: the sweep never resumes or closes a lead.
+
+    Leads are child sessions, so the top-level query misses them. A lead with
+    an open or proposed question is mid-conversation with the chief and is left
+    alone.
+    """
+    if not has_table(conn, "leads") or not has_table(conn, "lead_questions"):
+        return []
+    return conn.execute(
+        "select s.id, s.title, s.working_dir, s.message_count, s.created_at, s.updated_at, 1 as is_lead"
+        " from leads l join sessions s on s.id = l.session_id"
+        " where l.closed_at is null and s.message_count >= ? and s.updated_at >= ? and s.updated_at <= ?"
+        " and not exists (select 1 from lead_questions q where q.lead_session_id = l.session_id"
+        " and q.state in ('open', 'proposed'))",
+        (MIN_MESSAGES,) + window,
+    ).fetchall()
+
+
 def candidates(conn, since_days):
     now = int(time.time())
     ledger = hublib.read_ledger()
-    rows = conn.execute(
-        "select id, title, working_dir, message_count, created_at, updated_at from sessions"
-        " where (parent_session_id is null or parent_session_id = '') and workflow_run_id = ''"
-        " and message_count >= ? and updated_at >= ? and updated_at <= ? order by updated_at",
-        (MIN_MESSAGES, now - since_days * 86400, now - IDLE_SECONDS),
-    ).fetchall()
+    window = (now - since_days * 86400, now - IDLE_SECONDS)
+    rows = session_rows(conn, window) + lead_rows(conn, window)
+    rows.sort(key=lambda row: row["updated_at"])
     found = []
     for row in rows:
         if excluded(row["working_dir"]):
@@ -128,7 +169,8 @@ def main():
             break
         body, user_turns, last_user_text = extract(conn, row["id"], covered_until)
         label = "{} [{}] {}".format(row["id"][:8], row["working_dir"], row["title"])
-        if user_turns < MIN_USER_TURNS:
+        min_turns = MIN_LEAD_USER_TURNS if row["is_lead"] else MIN_USER_TURNS
+        if user_turns < min_turns:
             print("skip (small): {}".format(label))
             if not args.dry_run:
                 hublib.append_ledger(row["id"], "sweep", "skipped-small", "")
