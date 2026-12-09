@@ -8,12 +8,14 @@ import re
 import sys
 from pathlib import Path
 
+import vendor
+
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 COMMANDS = ROOT / "anvil" / "commands"
 AGENTS = ROOT / "anvil" / "agents"
 
-EXCLUDED_DIRS = [SKILLS / "statechart" / "scripts" / "test" / "corpus"]
+EXCLUDED_DIRS = [SKILLS / "statechart" / "scripts" / "test" / d for d in ("corpus", "lean-corpus")]
 
 # Listed skill descriptions load into every session, so keep them short.
 MAX_DESCRIPTION_BYTES = 300
@@ -242,6 +244,7 @@ def main():
     for path in markdown_files():
         check_resource_paths(path)
         check_paragraphs(path)
+    failures.extend(vendor.problems())
     for failure in failures:
         print(failure)
     if failures:
