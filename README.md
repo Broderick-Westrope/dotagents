@@ -28,6 +28,7 @@ Quick workflows for everyday development tasks:
 | [/wrap](anvil/commands/wrap/COMMAND.md)                     | End a session: file what's worth keeping in your notes and close the tab |
 | [/today](anvil/commands/today/COMMAND.md)                   | Start-of-day brief across your topics, GitHub, Linear and Slack; wraps leftover sessions |
 | [/shutdown](anvil/commands/shutdown/COMMAND.md)             | End-of-day record of what moved and the first thing for next time |
+| [/no-comments](anvil/commands/no-comments/COMMAND.md)       | Delete comments that narrate or excuse code, then fix what they excused |
 
 ### Skills
 
@@ -68,7 +69,7 @@ Reusable development patterns:
 | [planning-products](skills/planning-products/SKILL.md)               | Product feature definition from a PM perspective                 |
 | [architecting-systems](skills/architecting-systems/SKILL.md)         | Clean, scalable system architecture for the build phase          |
 | [domain-modeling](skills/domain-modeling/SKILL.md)                   | Keep a GLOSSARY.md and ADRs so names and decisions stay consistent |
-| [statechart](skills/statechart/SKILL.md)                             | Model-check a state machine in TLA+ and draw it as a Mermaid statechart |
+| [statechart](skills/statechart/SKILL.md)                             | Model-check a state machine in TLA+, or map a Lean 4 proof, and draw it in Mermaid (vendored from pstack) |
 | [design](skills/design/SKILL.md)                                     | Frontend design skill                                            |
 | [onboarding-systems](skills/onboarding-systems/SKILL.md)             | Guided onboarding into complex microservices                     |
 
@@ -118,6 +119,7 @@ Specialists the Anvil orchestrator delegates to:
 | [@reviewer](anvil/agents/reviewer.md)                        | Comprehensive code and PR review                         |
 | [@convention-reviewer](anvil/agents/convention-reviewer.md)  | Convention compliance review                             |
 | [@devils-advocate](anvil/agents/devils-advocate.md)          | Rigorous critique of specs, plans, and designs           |
+| [@comment-sicko](anvil/agents/comment-sicko.md)              | Deletes comments and flags the code they excuse (vendored from pstack) |
 
 ---
 
@@ -181,7 +183,7 @@ dotagents/
 │   └── agents/         # Specialist agents
 ├── skills/             # Skills (<name>/SKILL.md)
 ├── plans/              # Design docs
-├── scripts/            # lint.py
+├── scripts/            # lint.py, vendor.py and its vendor.json lock
 └── assets/
 ```
 
@@ -189,7 +191,16 @@ A command is a `COMMAND.md` prompt, with any references it reads alongside it.
 
 ## Linting
 
-Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR). It checks the files against what Anvil actually reads: skill names and description length, frontmatter keys Anvil ignores, `$UPPER` words that would become required command arguments, `references/` and `scripts/` paths that don't resolve, `skills:` and `delegates_to:` entries, unlisted skills nothing names, and hard-wrapped paragraphs.
+Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR). It checks the files against what Anvil actually reads: skill names and description length, frontmatter keys Anvil ignores, `$UPPER` words that would become required command arguments, `references/` and `scripts/` paths that don't resolve, `skills:` and `delegates_to:` entries, unlisted skills nothing names, hard-wrapped paragraphs, and vendored files edited by hand.
+
+## Vendored files
+
+Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint fails when anything else in them changes by hand.
+
+```bash
+python3 scripts/vendor.py sync pstack main   # move to upstream's latest, keeping our frontmatter
+git diff                                     # review what upstream changed
+```
 
 ## Resources
 
