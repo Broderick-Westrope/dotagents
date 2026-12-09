@@ -5,7 +5,7 @@ argument_hint: "[files, diff or instructions]"
 
 Scope: `$ARGUMENTS` when given (files, a diff, or instructions). Otherwise the current branch's diff against its base branch (default `main`), including uncommitted changes. For a diff, only comments on lines it adds or changes are in scope, so the change picks up no unrelated churn.
 
-1. Dispatch **comment-sicko** with the scope alone; its prompt holds the rules.
+1. Dispatch **comment-sicko** with the scope, including the added-or-changed-lines limit for a diff, and nothing else; its prompt holds the rules.
 2. Read its keep list in `../../agents/comment-sicko.md`, then check its report and `git diff` against it:
    - Revert any change to application code and any edit outside the scope.
    - Restore a deleted comment only when it matches a keep-list exception exactly, or when the repo's memory files or style skills require it (for example a TODO that links a ticket).
