@@ -3,11 +3,11 @@
 
     python3 scripts/vendor.py sync             re-copy every source at its pinned commit
     python3 scripts/vendor.py sync pstack main move pstack to the tip of main, then copy
-    python3 scripts/vendor.py check            exit 1 if a vendored file was edited by hand
 
 Upstream owns everything in a vendored path except the frontmatter of entry files
 (agents and SKILL.md), which stays ours because Anvil reads different keys than the
-harness upstream writes for. Review an update with git diff before committing it.
+harness upstream writes for. lint.py fails when anything else in a vendored path
+changes. Review an update with git diff before committing it.
 """
 
 import hashlib
@@ -46,9 +46,13 @@ def split_frontmatter(text):
 
 
 def files_under(path):
-    if path.is_file():
-        return [path]
-    return sorted(p for p in path.rglob("*") if p.is_file())
+    """Files git would commit under path, so ignored files like node_modules don't count."""
+    out = git("ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", str(path), cwd=ROOT)
+    return sorted(ROOT / f for f in out.split("\0") if f and (ROOT / f).is_file())
+
+
+def vendored_paths():
+    return [ROOT / local for source in load().values() for local in source["paths"].values()]
 
 
 def digest(dest):
@@ -58,7 +62,7 @@ def digest(dest):
         data = f.read_bytes()
         if is_entry(f):
             data = split_frontmatter(data.decode())[1].encode()
-        h.update(str(f.relative_to(dest)).encode() + b"\0" + data + b"\0")
+        h.update(str(f.relative_to(ROOT)).encode() + b"\0" + data + b"\0")
     return h.hexdigest()
 
 
@@ -76,14 +80,17 @@ def fetch(repo, ref, paths, into):
 
 
 def install(src, dest):
-    """Replace dest with src, keeping the frontmatter dest's entry files already have."""
+    """Replace dest with src, keeping the frontmatter dest's entry files already have.
+
+    Returns the frontmatter upstream wrote for each entry file, keyed by its path in this repo.
+    """
     kept = {}
     if dest.exists():
         for f in files_under(dest):
             if is_entry(f):
                 frontmatter = split_frontmatter(f.read_text())[0]
                 if frontmatter:
-                    kept[f.relative_to(dest) if dest.is_dir() else Path()] = frontmatter
+                    kept[f] = frontmatter
         if dest.is_dir():
             shutil.rmtree(dest)
         else:
@@ -93,10 +100,14 @@ def install(src, dest):
     else:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
-    for rel, frontmatter in kept.items():
-        f = dest / rel if dest.is_dir() else dest
-        if f.is_file():
-            f.write_text(frontmatter + split_frontmatter(f.read_text())[1])
+    upstream = {}
+    for f in [dest] if dest.is_file() else sorted(dest.rglob("*")):
+        if f.is_file() and is_entry(f):
+            frontmatter, body = split_frontmatter(f.read_text())
+            upstream[str(f.relative_to(ROOT))] = frontmatter
+            if f in kept:
+                f.write_text(kept[f] + body)
+    return upstream
 
 
 def sync(names, ref):
@@ -108,8 +119,14 @@ def sync(names, ref):
             sha = fetch(source["repo"], ref or source["ref"], list(source["paths"]), tmp)
             source["ref"] = sha
             source["digests"] = {}
+            seen = source.get("upstream_frontmatter", {})
+            source["upstream_frontmatter"] = {}
             for upstream, local in source["paths"].items():
-                install(tmp / upstream, ROOT / local)
+                for path, frontmatter in install(tmp / upstream, ROOT / local).items():
+                    sha256 = hashlib.sha256(frontmatter.encode()).hexdigest()
+                    source["upstream_frontmatter"][path] = sha256
+                    if seen.get(path) != sha256:
+                        print(f"{path}: upstream frontmatter is new or changed; carry over what still applies:\n{frontmatter}")
                 source["digests"][local] = digest(ROOT / local)
         print(f"{name}: {source['repo']} @ {sha}")
     save(lock)
@@ -130,11 +147,6 @@ def problems():
 
 
 def main(argv):
-    if argv[:1] == ["check"]:
-        found = problems()
-        for line in found:
-            print(line)
-        return 1 if found else 0
     if argv[:1] == ["sync"]:
         names = argv[1:2] or list(load())
         sync(names, argv[2] if len(argv) > 2 else None)

@@ -8,9 +8,14 @@
       "pstack/skills/statechart": "skills/statechart"
     },
     "digests": {
-      "anvil/agents/comment-sicko.md": "b4970a81b80326095ed8786daa1a61d10351853b1a38348973ee200fa5a80afe",
-      "skills/why": "88050f00fee1f105e3dd8ad2ca68443f29d3b36ac8a6e52dee7833232a68647c",
-      "skills/statechart": "7fcb98d833f72595a3a3830c4ff589ca720ad27e8e867068c16102492152e5dd"
+      "anvil/agents/comment-sicko.md": "c197ef13d71a8987d0c79db7c67eb04a7f6372821da21665374fb6830faaa208",
+      "skills/why": "b0caa314aee85dd38d36a58b21a3800e3e8f4baf174448744106cea824d1055b",
+      "skills/statechart": "29c6ac90197889829e2e7e7d7ffe8346b3352fad615243624ccad162122af904"
+    },
+    "upstream_frontmatter": {
+      "anvil/agents/comment-sicko.md": "a7fec05c6cf898aefadcc3cdaa804e0cbf91eaaf143706d1dc38d7cb63a81dd5",
+      "skills/why/SKILL.md": "2fd89b1359f51c5bbe7bd0df1b5d938b5c4e883f696a0966becdd9ea282cfcaa",
+      "skills/statechart/SKILL.md": "b229555348625862d64e5aed89a2ef2fde0df79547d4799bbe917dcb32df996f"
     }
   }
 }

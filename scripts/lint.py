@@ -15,7 +15,8 @@ SKILLS = ROOT / "skills"
 COMMANDS = ROOT / "anvil" / "commands"
 AGENTS = ROOT / "anvil" / "agents"
 
-EXCLUDED_DIRS = [SKILLS / "statechart" / "scripts" / "test" / d for d in ("corpus", "lean-corpus")]
+# Upstream owns vendored bodies, so only their frontmatter is ours to lint.
+VENDORED = vendor.vendored_paths()
 
 # Listed skill descriptions load into every session, so keep them short.
 MAX_DESCRIPTION_BYTES = 300
@@ -48,8 +49,8 @@ def fail(path, line, message):
     failures.append(f"{path.relative_to(ROOT)}:{line}: {message}")
 
 
-def excluded(path):
-    return any(d in path.parents for d in EXCLUDED_DIRS)
+def vendored(path):
+    return any(path == v or v in path.parents for v in VENDORED)
 
 
 def unquote(value):
@@ -184,7 +185,7 @@ def check_agents():
 def markdown_files():
     files = [ROOT / "README.md"]
     for base in (SKILLS, COMMANDS, AGENTS):
-        files += [p for p in base.rglob("*.md") if not excluded(p)]
+        files += list(base.rglob("*.md"))
     return sorted(files)
 
 
@@ -242,6 +243,8 @@ def main():
     check_commands()
     check_agents()
     for path in markdown_files():
+        if vendored(path):
+            continue
         check_resource_paths(path)
         check_paragraphs(path)
     failures.extend(vendor.problems())
