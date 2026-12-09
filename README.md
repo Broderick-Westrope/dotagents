@@ -58,6 +58,7 @@ Reusable development patterns:
 | [ts-style](skills/ts-style/SKILL.md)                                 | Plain TypeScript a Go developer can review in one read      |
 | [codebase-design](skills/codebase-design/SKILL.md)                   | Unlisted. Red flags, review severity and design comparison (Ousterhout, Fowler, Feathers) |
 | [surveying-architecture](skills/surveying-architecture/SKILL.md)     | Unlisted. Procedure behind `/survey-architecture`            |
+| [why](skills/why/SKILL.md)                                           | Unlisted, vendored from pstack. Cited history behind a piece of code; preloaded by @comment-sicko |
 | [handling-errors](skills/handling-errors/SKILL.md)                   | Error handling best practices                               |
 
 **Design & Building:**
@@ -184,6 +185,7 @@ dotagents/
 ├── skills/             # Skills (<name>/SKILL.md)
 ├── plans/              # Design docs
 ├── scripts/            # lint.py, vendor.py and its vendor.json lock
+├── licenses/           # Licenses of vendored sources
 └── assets/
 ```
 
@@ -195,12 +197,18 @@ Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR
 
 ## Vendored files
 
-Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan; its license is vendored to `licenses/pstack-LICENSE`). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand. `/no-comments` is our own rewrite of pstack's `no-comments` skill, not vendored, since that one depends on pstack's workflow skills. It's listed under `rewrites` in the lock, so sync says when upstream's version changes and you compare it by hand. Where it differs: a fix that needs a redesign is reported open rather than shaped with pstack's `/architect`; in an interactive run it deletes a constraint comment before you answer the offer to encode it; and it keeps comments the repo's own conventions require.
+Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan; its license is vendored to `licenses/pstack-LICENSE`). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand.
+
+`/no-comments` is our own rewrite of pstack's `no-comments` skill, since that one depends on pstack's workflow skills and Cursor's tools. It's listed under `rewrites` in the lock, so sync says when upstream's version changes and you compare the two by hand. Where ours differs:
+
+- A fix that needs a redesign is reported open rather than shaped with pstack's `/architect`.
+- A diff scope covers only the lines the diff adds or changes, and leaves generated and vendored files alone.
+- It keeps tool directives and comments the repo's own conventions require, and restores any deletion that breaks tests, lint or the type checker.
 
 ```bash
 python3 scripts/vendor.py sync               # re-copy at the pinned commit and say whether upstream has moved
 python3 scripts/vendor.py sync pstack HEAD   # move to upstream's latest, keeping our frontmatter
-git diff                                     # review what upstream changed
+git status; git diff                         # review what upstream changed, including new files
 ```
 
 ## Resources
