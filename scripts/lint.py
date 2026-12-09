@@ -30,9 +30,8 @@ COMMAND_KEYS = {"description", "argument_hint", "skills", "user_only", "chief", 
 AGENT_KEYS = {"delegates_to", "role", "delegate_when", "dont_delegate_when", "model", "reasoning_effort", "think", "tools", "skills", "mcps", "routing_hint", "branch_summarizer"}
 
 # Skills that live outside this repo: Anvil's builtins
-# (internal/skills/builtin) and ones installed separately.
+# (internal/skills/builtin) and the company's euc- skills.
 BUILTIN_SKILLS = {"anvil-config", "anvil-hooks", "choosing-extension-types", "finishing-a-development-branch", "jq", "using-git-worktrees"}
-EXTERNAL_SKILLS = {"agent-browser"}
 EXTERNAL_SKILL_PREFIXES = ("euc-",)
 
 # Anvil turns every $UPPER word in a command body into a required argument
@@ -107,13 +106,13 @@ def check_keys(path, key_lines, allowed):
 
 
 def skill_exists(name):
-    return (SKILLS / name / "SKILL.md").is_file() or name in BUILTIN_SKILLS or name in EXTERNAL_SKILLS or name.startswith(EXTERNAL_SKILL_PREFIXES)
+    return (SKILLS / name / "SKILL.md").is_file() or name in BUILTIN_SKILLS or name.startswith(EXTERNAL_SKILL_PREFIXES)
 
 
 def check_skill_refs(path, fields, key_lines):
     for name in list_value(fields.get("skills", "")):
         if not skill_exists(name):
-            fail(path, key_lines["skills"], f"skills entry {name!r} is not a skill in skills/, an Anvil builtin or the external allowlist")
+            fail(path, key_lines["skills"], f"skills entry {name!r} is not a skill in skills/, an Anvil builtin or the euc- prefix")
 
 
 def check_skills():
