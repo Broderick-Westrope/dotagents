@@ -124,7 +124,7 @@ def sync(names, ref):
             for upstream, rewrite in rewrites.items():
                 sha256 = hashlib.sha256((tmp / upstream).read_bytes()).hexdigest()
                 if rewrite.get("sha256") != sha256:
-                    print(f"{upstream}: new or changed upstream; compare it with our rewrite {rewrite['ours']}")
+                    print(f"{upstream}: new or changed upstream since {source['ref'][:7]}; compare it with our rewrite {rewrite['ours']}")
                     rewrite["sha256"] = sha256
             source["ref"] = sha
             source["digests"] = {}
