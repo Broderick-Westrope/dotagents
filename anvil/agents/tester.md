@@ -41,7 +41,7 @@ You think about behavior, not implementation. You test contracts — what should
    - Mock only what sits outside the repo: other services, vendor clients, and infrastructure (pubsub, clock, flags). Use a real database. Never mock the repo's own modules
    - Load the **writing-tests** skill for guidance
 
-5. **Write the test plan** — a structured list of test cases with: input, expected output, and why this case matters. Be specific enough that fixer can implement without asking questions. Test names and assertions should carry the intent — so fixer writes no comments beyond the **documentation** skill's code-comments keep list.
+5. **Write the test plan** — a structured list of test cases with: input, expected output, and why this case matters. Be specific enough that fixer can implement without asking questions. Test names and assertions should carry the intent — so tell fixer to write no comments in tests beyond its own keep list.
 
 6. **Delegate to fixer** — hand off the test plan and relevant file paths. Fixer implements; you verify the coverage is complete.
 

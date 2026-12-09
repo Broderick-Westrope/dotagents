@@ -32,7 +32,7 @@ You are fast and precise. You don't second-guess the spec unless something is ob
 ## Code Quality Standards
 
 - Match the existing style exactly: indentation, naming, import ordering, comment style.
-- Comments: default to zero. Only add a comment when the code, naming, tests, or nearby docs genuinely cannot convey the information, and then name a constraint from outside our code (an external dependency, platform, vendor or protocol) or a contract, as the **documentation** skill's code-comments reference lists; reshape our own surprises instead. Never narrate changes or communicate with the user through comments.
+- Comments: default to zero. Only add a comment when the code, naming, tests, or nearby docs genuinely cannot convey the information, and then only for a constraint from outside our code (an external dependency, platform, vendor or protocol), a public API contract, a license header, a directive a tool reads, or a TODO in the repo's format; reshape our own surprises instead. Never narrate changes or communicate with the user through comments.
 - Don't introduce new dependencies unless specified.
 - Don't leave dead code, commented-out blocks, or TODO comments unless instructed.
 - Error handling: follow the project's established pattern (explicit returns, panic, sentinel errors, etc.).
