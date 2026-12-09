@@ -83,6 +83,13 @@ def fetch(repo, ref, paths, into):
     return git("rev-parse", "FETCH_HEAD", cwd=into)
 
 
+def incoming(src, dest):
+    """Where each upstream file under src lands under dest."""
+    if src.is_file():
+        return [dest]
+    return [dest / f.relative_to(src) for f in sorted(src.rglob("*")) if f.is_file()]
+
+
 def install(src, dest):
     """Replace dest with src, keeping the frontmatter dest's entry files already have.
 
@@ -101,8 +108,8 @@ def install(src, dest):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
     upstream = {}
-    for f in [dest] if dest.is_file() else sorted(dest.rglob("*")):
-        if f.is_file() and is_entry(f):
+    for f in incoming(src, dest):
+        if is_entry(f):
             frontmatter, body = split_frontmatter(f.read_text())
             upstream[str(f.relative_to(ROOT))] = frontmatter
             if f in kept:
@@ -127,8 +134,13 @@ def sync(names, ref):
             dirty = git("status", "--porcelain", "--", *source["paths"].values(), cwd=ROOT)
             if dirty:
                 sys.exit(f"{name}: commit or discard these first, since sync replaces them:\n{dirty}")
-            incoming = [str(Path(local) / f.relative_to(tmp / upstream)) for upstream, local in source["paths"].items() for f in [tmp / upstream] + sorted((tmp / upstream).rglob("*")) if f.is_file()]
-            ignored = git("check-ignore", "--no-index", *incoming, cwd=ROOT, ok=(0, 1))
+            arriving = []
+            for upstream, local in source["paths"].items():
+                arriving += [str(f.relative_to(ROOT)) for f in incoming(tmp / upstream, ROOT / local)]
+            nested = [f for f in arriving if Path(f).name == ".gitignore"]
+            if nested:
+                sys.exit(f"{name}: upstream ships {', '.join(nested)}, which could hide its own files from lint; vendor its parent paths separately")
+            ignored = git("check-ignore", "--no-index", *arriving, cwd=ROOT, ok=(0, 1))
             if ignored:
                 sys.exit(f"{name}: upstream ships files this repo ignores, so lint would never see them; narrow .gitignore:\n{ignored}")
             for upstream, rewrite in rewrites.items():
@@ -151,8 +163,8 @@ def sync(names, ref):
     save(lock)
     if not ref:
         for name in names:
-            head = git("ls-remote", lock[name]["repo"], "HEAD", cwd=ROOT).split()[0]
-            if head != lock[name]["ref"]:
+            head = (git("ls-remote", lock[name]["repo"], "HEAD", cwd=ROOT).split() or [""])[0]
+            if head and head != lock[name]["ref"]:
                 print(f"{name}: upstream HEAD is {head[:7]}; run python3 scripts/vendor.py sync {name} HEAD to move to it")
     print("Review with git status and git diff. New entry files keep upstream frontmatter, which lint.py rejects until you replace it.")
 
@@ -166,7 +178,7 @@ def problems():
             if not dest.exists():
                 found.append(f"{local}: missing; run python3 scripts/vendor.py sync {name}")
             elif digest(dest) != source.get("digests", {}).get(local):
-                found.append(f"{local}: differs from {source['repo']} @ {source['ref'][:7]}; discard the edit (git checkout -- {local}) or make it upstream; only entry-file frontmatter is ours to change")
+                found.append(f"{local}: differs from {source['repo']} @ {source['ref'][:7]}; see what changed with git status and git diff -- {local}, then undo it (python3 scripts/vendor.py sync {name} once the path is clean) or make it upstream; only entry-file frontmatter is ours to change")
     return found
 
 
