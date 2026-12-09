@@ -1,7 +1,7 @@
 {
   "pstack": {
     "repo": "https://github.com/cursor/plugins",
-    "ref": "f580c2c591f159ea769ca5f1507e72227b0989b0",
+    "ref": "e8c120c934bfba4e95da2644a9fa573181c92bff",
     "paths": {
       "pstack/agents/comment-sicko.md": "anvil/agents/comment-sicko.md",
       "pstack/skills/why": "skills/why",
