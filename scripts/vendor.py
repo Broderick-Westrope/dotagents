@@ -12,6 +12,7 @@ changes. Review an update with git diff before committing it.
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -62,12 +63,16 @@ def digest(dest):
         data = f.read_bytes()
         if is_entry(f):
             data = split_frontmatter(data.decode())[1].encode()
-        h.update(str(f.relative_to(ROOT)).encode() + b"\0" + data + b"\0")
+        mode = b"x" if os.access(f, os.X_OK) else b"-"
+        h.update(str(f.relative_to(ROOT)).encode() + b"\0" + mode + data + b"\0")
     return h.hexdigest()
 
 
 def git(*args, cwd):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"git {' '.join(args)} failed:\n{result.stderr.strip()}")
+    return result.stdout.strip()
 
 
 def fetch(repo, ref, paths, into):
@@ -85,18 +90,14 @@ def install(src, dest):
     Returns the frontmatter upstream wrote for each entry file, keyed by its path in this repo.
     """
     kept = {}
-    if dest.exists():
-        for f in files_under(dest):
-            if is_entry(f):
-                frontmatter = split_frontmatter(f.read_text())[0]
-                if frontmatter:
-                    kept[f] = frontmatter
-        if dest.is_dir():
-            shutil.rmtree(dest)
-        else:
-            dest.unlink()
+    for f in files_under(dest) if dest.exists() else []:
+        if is_entry(f):
+            frontmatter = split_frontmatter(f.read_text())[0]
+            if frontmatter:
+                kept[f] = frontmatter
+        f.unlink()
     if src.is_dir():
-        shutil.copytree(src, dest)
+        shutil.copytree(src, dest, dirs_exist_ok=True)
     else:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
@@ -121,6 +122,9 @@ def sync(names, ref):
             missing = [p for p in [*source["paths"], *rewrites] if not (tmp / p).exists()]
             if missing:
                 sys.exit(f"{name} @ {sha[:7]} has no {', '.join(missing)}; update scripts/vendor.json")
+            dirty = git("status", "--porcelain", "--", *source["paths"].values(), cwd=ROOT)
+            if dirty:
+                sys.exit(f"{name}: commit or discard these first, since sync replaces them:\n{dirty}")
             for upstream, rewrite in rewrites.items():
                 sha256 = hashlib.sha256((tmp / upstream).read_bytes()).hexdigest()
                 if rewrite.get("sha256") != sha256:
@@ -144,7 +148,7 @@ def sync(names, ref):
             head = git("ls-remote", lock[name]["repo"], "HEAD", cwd=ROOT).split()[0]
             if head != lock[name]["ref"]:
                 print(f"{name}: upstream HEAD is {head[:7]}; run python3 scripts/vendor.py sync {name} HEAD to move to it")
-    print("Review with git diff. New entry files keep upstream frontmatter, which lint.py rejects until you replace it.")
+    print("Review with git status and git diff. New entry files keep upstream frontmatter, which lint.py rejects until you replace it.")
 
 
 def problems():
