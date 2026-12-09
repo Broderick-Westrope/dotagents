@@ -15,7 +15,7 @@ Determine the task type from arguments and context, then load the matching refer
 |--------|-----------|------|--------------|
 | Source file path (`.ts`, `.js`, `.py`, `.go`, `.rs`, etc.) | Code comments | [references/code-comments.md](references/code-comments.md) | Direct |
 | Mentions "comments", "inline docs", "code comments" | Code comments | [references/code-comments.md](references/code-comments.md) | Direct |
-| "Clean up comments" in a folder or unstaged changes | Code comments | [references/code-comments.md](references/code-comments.md) | Direct |
+| "Clean up comments" in a folder or a diff | Comment cleanup | `../../anvil/commands/no-comments/COMMAND.md` | Follow that command |
 | Markdown file path (`.md`) | System docs | [references/systems.md](references/systems.md) | **fixer** agent |
 | Mentions README, API docs, architecture, `/docs/` | System docs | [references/systems.md](references/systems.md) | **fixer** agent |
 | Multi-file scope or new documentation | System docs | [references/systems.md](references/systems.md) | **fixer** agent |
