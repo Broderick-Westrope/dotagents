@@ -8,6 +8,7 @@
 !/anvil/
 !/scripts/
 !/.github/
+!/licenses/
 
 # And these files
 !anvil-plugin.json

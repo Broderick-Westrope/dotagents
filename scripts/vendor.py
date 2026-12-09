@@ -2,7 +2,7 @@
 """Copy files from other repos into this plugin, pinned to a commit in scripts/vendor.json.
 
     python3 scripts/vendor.py sync             re-copy every source at its pinned commit
-    python3 scripts/vendor.py sync pstack main move pstack to the tip of main, then copy
+    python3 scripts/vendor.py sync pstack HEAD move pstack to upstream's default branch, then copy
 
 Upstream owns everything in a vendored path except the frontmatter of entry files
 (agents and SKILL.md), which stays ours because Anvil reads different keys than the
@@ -129,6 +129,10 @@ def sync(names, ref):
                         print(f"{path}: upstream frontmatter is new or changed; carry over what still applies:\n{frontmatter}")
                 source["digests"][local] = digest(ROOT / local)
         print(f"{name}: {source['repo']} @ {sha}")
+        if not ref:
+            head = git("ls-remote", source["repo"], "HEAD", cwd=ROOT).split()[0]
+            if head != sha:
+                print(f"{name}: upstream HEAD is {head[:7]}; run python3 scripts/vendor.py sync {name} HEAD to move to it")
     save(lock)
     print("Review with git diff. New entry files keep upstream frontmatter, which lint.py rejects until you replace it.")
 

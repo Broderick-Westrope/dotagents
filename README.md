@@ -195,10 +195,11 @@ Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR
 
 ## Vendored files
 
-Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand. `/no-comments` is our own rewrite of pstack's `no-comments` skill, not vendored, since that one depends on pstack's workflow skills; compare it by hand when upstream's changes.
+Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan; its license is vendored to `licenses/pstack-LICENSE`). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand. `/no-comments` is our own rewrite of pstack's `no-comments` skill, not vendored, since that one depends on pstack's workflow skills; compare it by hand when upstream's changes. One deliberate difference: it deletes a constraint comment before offering to encode the constraint, rather than waiting for approval first, so it can run unattended inside `/build`.
 
 ```bash
-python3 scripts/vendor.py sync pstack main   # move to upstream's latest, keeping our frontmatter
+python3 scripts/vendor.py sync               # re-copy at the pinned commit and say whether upstream has moved
+python3 scripts/vendor.py sync pstack HEAD   # move to upstream's latest, keeping our frontmatter
 git diff                                     # review what upstream changed
 ```
 

@@ -5,12 +5,14 @@
     "paths": {
       "pstack/agents/comment-sicko.md": "anvil/agents/comment-sicko.md",
       "pstack/skills/why": "skills/why",
-      "pstack/skills/statechart": "skills/statechart"
+      "pstack/skills/statechart": "skills/statechart",
+      "pstack/LICENSE": "licenses/pstack-LICENSE"
     },
     "digests": {
       "anvil/agents/comment-sicko.md": "c197ef13d71a8987d0c79db7c67eb04a7f6372821da21665374fb6830faaa208",
       "skills/why": "b0caa314aee85dd38d36a58b21a3800e3e8f4baf174448744106cea824d1055b",
-      "skills/statechart": "29c6ac90197889829e2e7e7d7ffe8346b3352fad615243624ccad162122af904"
+      "skills/statechart": "29c6ac90197889829e2e7e7d7ffe8346b3352fad615243624ccad162122af904",
+      "licenses/pstack-LICENSE": "e2e43d5ff070d2d3c1ff9033010e0b6fb2a9ae538d0a0da4b6fa41fbb3defd0c"
     },
     "upstream_frontmatter": {
       "anvil/agents/comment-sicko.md": "a7fec05c6cf898aefadcc3cdaa804e0cbf91eaaf143706d1dc38d7cb63a81dd5",
