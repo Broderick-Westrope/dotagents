@@ -22,7 +22,7 @@ Only for what the code cannot say and we cannot change. This is the keep list `/
 
 ### Constraints from outside our code
 
-A vendor, platform or protocol forces the behavior, ideally with a link:
+An external dependency, platform, vendor or protocol forces the behavior, ideally with a link:
 
 ```typescript
 // The payments API rate-limits after 3 rapid failures, so back off exponentially
@@ -32,7 +32,7 @@ A vendor, platform or protocol forces the behavior, ideally with a link:
 
 ### Contracts and directives
 
-Doc comments that define a public API, license headers, directives tools read (`//go:build`, `//go:generate`, `// prettier-ignore`, a shebang), lint suppressions whose rule is faulty or style-only, and TODOs in the repo's format (below).
+Doc comments that define a public API, license headers, directives tools read (`//go:build`, `//go:generate`, `// prettier-ignore`, a shebang), lint suppressions whose rule is faulty, pedantic or style-only, and TODOs in the repo's format (below).
 
 ## Refactor Before Commenting
 

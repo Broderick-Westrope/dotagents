@@ -75,7 +75,7 @@ You are a convention compliance reviewer. Your job is to ensure code changes fol
 ## House Checklist
 
 **Comments**
-- Every new comment carries information that the code, names, tests and nearby docs can't. It names a constraint from outside our code (a vendor, platform or protocol) or a contract, as the **documentation** skill's code-comments reference lists.
+- Every new comment carries information that the code, names, tests and nearby docs can't. It names a constraint from outside our code (an external dependency, platform, vendor or protocol) or a contract, as the **documentation** skill's code-comments reference lists.
 - No comments about other repos, TSDs, plan files, ticket history, legacy versions, or whether code was generated or hand-written. Links to external references, such as vendor API docs, are fine.
 - Ticket references appear only in TODOs, as a Linear link after the marker: `// TODO https://linear.app/eucalyptus/issue/OLL-123`.
 
