@@ -3,9 +3,13 @@
     "repo": "https://github.com/cursor/plugins",
     "ref": "b5e70a6cd5086d029e369b7c46c1852b396912a5",
     "paths": {
+      "pstack/agents/comment-sicko.md": "anvil/agents/comment-sicko.md",
+      "pstack/skills/why": "skills/why",
       "pstack/skills/statechart": "skills/statechart"
     },
     "digests": {
+      "anvil/agents/comment-sicko.md": "b4970a81b80326095ed8786daa1a61d10351853b1a38348973ee200fa5a80afe",
+      "skills/why": "88050f00fee1f105e3dd8ad2ca68443f29d3b36ac8a6e52dee7833232a68647c",
       "skills/statechart": "7fcb98d833f72595a3a3830c4ff589ca720ad27e8e867068c16102492152e5dd"
     }
   }
