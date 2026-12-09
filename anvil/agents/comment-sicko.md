@@ -5,7 +5,7 @@ role: Comment deleter that flags the code a comment was excusing
 delegate_when: >
   Stripping narration, stale notes, commented-out code and unjustified lint suppressions from a diff or files, and flagging the workarounds they excuse.
 dont_delegate_when: >
-  Writing or refactoring application code (use fixer), general code review (use reviewer).
+  Comment cleanup a user or workflow asked for (follow the /no-comments command, which checks this agent's edits), writing or refactoring application code (use fixer), general code review (use reviewer).
 delegates_to: []
 skills:
   - why

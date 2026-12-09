@@ -195,7 +195,7 @@ Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR
 
 ## Vendored files
 
-Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint fails when anything else in them changes by hand.
+Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan). Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand. `/no-comments` is our own rewrite of pstack's `no-comments` skill, not vendored, since that one depends on pstack's workflow skills; compare it by hand when upstream's changes.
 
 ```bash
 python3 scripts/vendor.py sync pstack main   # move to upstream's latest, keeping our frontmatter
