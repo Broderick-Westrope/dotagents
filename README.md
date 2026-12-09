@@ -58,7 +58,7 @@ Reusable development patterns:
 | [ts-style](skills/ts-style/SKILL.md)                                 | Plain TypeScript a Go developer can review in one read      |
 | [codebase-design](skills/codebase-design/SKILL.md)                   | Unlisted. Red flags, review severity and design comparison (Ousterhout, Fowler, Feathers) |
 | [surveying-architecture](skills/surveying-architecture/SKILL.md)     | Unlisted. Procedure behind `/survey-architecture`            |
-| [why](skills/why/SKILL.md)                                           | Unlisted, vendored from pstack. Cited history behind a piece of code; preloaded by @comment-sicko |
+| [why](skills/why/SKILL.md)                                           | Unlisted, vendored from pstack. Cited history behind a piece of code; the one skill @comment-sicko may load |
 | [handling-errors](skills/handling-errors/SKILL.md)                   | Error handling best practices                               |
 
 **Design & Building:**
@@ -159,7 +159,7 @@ The root `anvil-plugin.json` points Anvil at `skills/`, `anvil/commands/`, and `
 
 ```bash
 /grill     # design doc; build now or park it
-/build     # early version, build note, devils-advocate, cleanup, review
+/build     # early version, build note, devils-advocate, cleanup, /no-comments, review
 ```
 
 **Clean up legacy code:**
@@ -204,6 +204,7 @@ Some skills and agents are copied from other repos at a pinned commit, listed in
 - A fix that needs a redesign is reported open rather than shaped with pstack's `/architect`.
 - A diff scope covers only the lines the diff adds or changes, and leaves generated and vendored files alone.
 - It keeps tool directives and comments the repo's own conventions require, and restores any deletion that breaks tests, lint or the type checker.
+- Unattended, it keeps a constraint comment and reports it open, where upstream deletes it.
 
 ```bash
 python3 scripts/vendor.py sync               # re-copy at the pinned commit and say whether upstream has moved

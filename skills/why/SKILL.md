@@ -1,6 +1,6 @@
 ---
 name: why
-description: "Answers why code is the way it is from the commits and PR discussions behind it, with citations. Preloaded by comment-sicko."
+description: "Answers why code is the way it is from the commits and PR discussions behind it, with citations. Loaded by comment-sicko, the one skill it may load."
 unlisted: true
 ---
 
