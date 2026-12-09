@@ -13,9 +13,9 @@ Determine the task type from arguments and context, then load the matching refer
 
 | Signal | Task type | Load | Execute with |
 |--------|-----------|------|--------------|
+| "Clean up comments" in any file, folder or diff | Comment cleanup | The `/no-comments` command: `../../anvil/commands/no-comments/COMMAND.md` | Follow that command |
 | Source file path (`.ts`, `.js`, `.py`, `.go`, `.rs`, etc.) | Code comments | [references/code-comments.md](references/code-comments.md) | Direct |
 | Mentions "comments", "inline docs", "code comments" | Code comments | [references/code-comments.md](references/code-comments.md) | Direct |
-| "Clean up comments" in a folder or unstaged changes | Code comments | [references/code-comments.md](references/code-comments.md) | Direct |
 | Markdown file path (`.md`) | System docs | [references/systems.md](references/systems.md) | **fixer** agent |
 | Mentions README, API docs, architecture, `/docs/` | System docs | [references/systems.md](references/systems.md) | **fixer** agent |
 | Multi-file scope or new documentation | System docs | [references/systems.md](references/systems.md) | **fixer** agent |
@@ -29,8 +29,8 @@ Code-comment work is small, so follow these steps yourself:
 
 1. Read target file(s) completely, identify language and patterns
 2. Audit comments using the code-comments reference checklist
-3. Apply fixes: remove unnecessary comments, rewrite unclear ones
-4. Report changes: summarize removals, rewrites, and suggested refactors
+3. Apply fixes: remove comments outside the reference's keep list, and reshape the code a comment was excusing
+4. Report changes: summarize removals and refactors
 5. For multi-file requests, find changed files via `git status -s` or scope to the folder specified
 
 Scope: only inline code comments. If asked about markdown/README/docs content, switch to system docs path.
@@ -72,7 +72,7 @@ For writing style and tone, use the **writer** skill with **The Engineer** perso
 | Input | Routes to |
 |-------|-----------|
 | `/documentation src/utils/auth.ts` | Code comments |
-| `/documentation clean up comments in unstaged changes` | Code comments |
+| `/documentation clean up comments in unstaged changes` | Comment cleanup |
 | `/documentation README` | System docs |
 | `/documentation API docs for /users endpoint` | System docs |
 | `/documentation architecture overview` | System docs |

@@ -8,6 +8,7 @@
 !/anvil/
 !/scripts/
 !/.github/
+!/licenses/
 
 # And these files
 !anvil-plugin.json
@@ -16,3 +17,6 @@
 !AGENTS.md
 !.gitignore
 .DS_Store
+node_modules/
+package-lock.json
+__pycache__/

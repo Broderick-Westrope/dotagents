@@ -1,0 +1,72 @@
+{
+  "pstack": {
+    "repo": "https://github.com/cursor/plugins",
+    "ref": "e8c120c934bfba4e95da2644a9fa573181c92bff",
+    "paths": {
+      "pstack/agents/comment-sicko.md": "anvil/agents/comment-sicko.md",
+      "pstack/skills/why": "skills/why",
+      "pstack/skills/statechart": "skills/statechart",
+      "pstack/LICENSE": "licenses/pstack-LICENSE"
+    },
+    "digests": {
+      "anvil/agents/comment-sicko.md": "ec3899cb227b5cab2fa6b1d382e7144d4700ce5f30e704309503cf75835edc92",
+      "skills/why": "921db9a061aab4f58d69515eea479d60b231c9489fe29afc665995d56d4cdd3d",
+      "skills/statechart": "66b09ed30c7afc0fe050da3f8408e5a7c99cfe8ae465c89ab726f470e5f887b8",
+      "licenses/pstack-LICENSE": "fa6bbc7e01822bccba26a6edd11b512e5a245413db2d7789f90d3b9a3c54ce48"
+    },
+    "upstream_frontmatter": {
+      "anvil/agents/comment-sicko.md": "a7fec05c6cf898aefadcc3cdaa804e0cbf91eaaf143706d1dc38d7cb63a81dd5",
+      "skills/why/SKILL.md": "2fd89b1359f51c5bbe7bd0df1b5d938b5c4e883f696a0966becdd9ea282cfcaa",
+      "skills/statechart/SKILL.md": "b229555348625862d64e5aed89a2ef2fde0df79547d4799bbe917dcb32df996f"
+    },
+    "rewrites": {
+      "pstack/skills/no-comments/SKILL.md": {
+        "ours": "anvil/commands/no-comments/COMMAND.md",
+        "sha256": "054a46f2662c725add02d9e0440d8dcb4351f3bd0afcf797acc22a501b527b54"
+      }
+    }
+  },
+  "gh-stack": {
+    "repo": "https://github.com/github/gh-stack",
+    "ref": "2a49e6751238633db504655d8a8eba3e433e827d",
+    "paths": {
+      "skills/gh-stack": "skills/gh-stack",
+      "LICENSE": "licenses/gh-stack-LICENSE"
+    },
+    "digests": {
+      "skills/gh-stack": "13cfe3ef0e28d891634a2bfaa5b3639bf6539c7b9b332d87abb5202a71c21e5b",
+      "licenses/gh-stack-LICENSE": "e42f9d7509715f7ea89380f00d6af96557cefa77df4ac6774f91a6adf91e87e8"
+    },
+    "upstream_frontmatter": {
+      "skills/gh-stack/SKILL.md": "afc5de86ba24a62f5bcbf3fbe0459f58c40b5d0830934717eeb6c01973b1f8d9"
+    }
+  },
+  "anthropic-skills": {
+    "repo": "https://github.com/anthropics/skills",
+    "ref": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "paths": {
+      "skills/skill-creator": "skills/skill-creator"
+    },
+    "digests": {
+      "skills/skill-creator": "859467065e991869dccf9e19879c53492f7a3e152b0287bd0e064680b8607e39"
+    },
+    "upstream_frontmatter": {
+      "skills/skill-creator/SKILL.md": "96b4efbc61bd3e670a204f603507877d9bf6fb9f2e642716699fa8417d3567ed"
+    }
+  },
+  "agent-browser": {
+    "repo": "https://github.com/vercel-labs/agent-browser",
+    "ref": "95bad4a1944efb5f38824f9a81ab0b4c27825be6",
+    "paths": {
+      "skills/agent-browser": "skills/agent-browser",
+      "LICENSE": "licenses/agent-browser-LICENSE"
+    },
+    "digests": {
+      "skills/agent-browser": "162827cb47cd4d63e76d18871235962e693d9ff1da30e8cc9b0197b5b537b0f7",
+      "licenses/agent-browser-LICENSE": "2ac657a8b20c1963f8721435899323d318ff9227d1f49e64e4b0302cae607bfd"
+    },
+    "upstream_frontmatter": {
+      "skills/agent-browser/SKILL.md": "e05d22b3addc5c11e0e0f12604eedcb5bb98052ed0135936b5ef3609411611a3"
+    }
+  }
+}

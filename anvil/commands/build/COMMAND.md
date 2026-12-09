@@ -54,7 +54,7 @@ Write it right after building, while you still know what you assumed. Keep it sh
 - **Unsure:** anything you would want a second opinion on.
 - **Verified:** what you checked and how (tests, commands, real runs).
 
-Don't commit the note. Write it to a unique temp file (`mktemp -t build-note`) so it survives context compaction and concurrent builds don't collide. It is evergreen. After each round, rewrite it to describe the current version, not the history of changes.
+Don't commit the note. Write it to `build-note.md` in a fresh temp directory (`"$(mktemp -d "${TMPDIR:-/tmp}/build-note.XXXXXX")/build-note.md"`; macOS `mktemp` can't add a suffix after the random part) so it survives context compaction and concurrent builds don't collide. It is evergreen. After each round, rewrite it to describe the current version, not the history of changes.
 
 ### 4. Devil's advocate review
 
@@ -64,10 +64,11 @@ Don't tell it which round this is, and don't pass earlier findings or how you re
 
 ### 5. Refine or rebuild
 
-- **Premise or approach is wrong:** don't patch it. If you built on the design doc's own branch, reset it to the commit before your first build commit, keeping its docs; otherwise delete the branch. Record what you learned in the design doc, then rebuild from step 1. An early version is cheap; a patched wrong approach is not. Delete the old build note file.
+- **Premise or approach is wrong:** don't patch it. If you built on the design doc's own branch, reset it to the commit before your first build commit, keeping its docs; otherwise delete the branch. Record what you learned in the design doc, then rebuild from step 1. An early version is cheap; a patched wrong approach is not. Delete the old build note's directory.
 - **Otherwise, refine:** fix the findings (hand bounded ones to **fixer** when that's faster), then re-read the whole diff as one change and clean up its structure against the red flags in **codebase-design**: pass-through layers, shallow modules, duplicated concepts, growing switches, unclear names, and code in the wrong place. Use the matching style skill (e.g. **go-style**) and **refactoring-code**. Keep tests green and commit cleanup separately from behavior changes. Update the build note and re-run step 4.
 - Move on once the devil's advocate finds nothing worth changing and the cleanup pass leaves the diff unchanged.
 - Count devil's advocate reviews per approach. After five reviews of the same approach without moving on, stop and bring the user the latest findings and any concern that kept coming back. A rebuild starts a new count; after two rebuilds, stop and bring the user what each approach taught you, since the design doc likely needs revisiting.
+- Once you move on, read `../no-comments/COMMAND.md` and follow it once. Give it the full branch diff against `<base>` as its scope, and list the constraints and flags it leaves open under **Unsure** in the build note rather than waiting on the user.
 
 ### 6. Exercise the change locally
 
@@ -81,7 +82,7 @@ Read `../review/COMMAND.md` and follow it. Treat its `$ARGUMENTS` as "the full b
 
 Stop and hand over to the user with the worktree path, the branch, and the build note rewritten as a draft PR description. End the hand-over with the options from **finishing-a-development-branch** (merge locally, open a PR, land it, keep, discard), so they can reply with one. Wait for their review. Don't push, merge, or open a PR unless they ask.
 
-Once they approve, use **finishing-a-development-branch**. If they choose to open or land a pull request, use the draft from the build note as the body and follow the repository's PR conventions (**euc-pr-guidelines** in Eucalyptus repos). Then delete the build note.
+Once they approve, use **finishing-a-development-branch**. If they choose to open or land a pull request, use the draft from the build note as the body and follow the repository's PR conventions (**euc-pr-guidelines** in Eucalyptus repos). Then delete the build note's directory.
 
 ## Changes That Are Expensive to Reverse
 

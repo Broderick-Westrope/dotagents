@@ -28,6 +28,7 @@ Quick workflows for everyday development tasks:
 | [/wrap](anvil/commands/wrap/COMMAND.md)                     | End a session: file what's worth keeping in your notes and close the tab |
 | [/today](anvil/commands/today/COMMAND.md)                   | Start-of-day brief across your topics, GitHub, Linear and Slack; wraps leftover sessions |
 | [/shutdown](anvil/commands/shutdown/COMMAND.md)             | End-of-day record of what moved and the first thing for next time |
+| [/no-comments](anvil/commands/no-comments/COMMAND.md)       | Delete comments that narrate or excuse code, then fix what they excused |
 
 ### Skills
 
@@ -57,6 +58,7 @@ Reusable development patterns:
 | [ts-style](skills/ts-style/SKILL.md)                                 | Plain TypeScript a Go developer can review in one read      |
 | [codebase-design](skills/codebase-design/SKILL.md)                   | Unlisted. Red flags, review severity and design comparison (Ousterhout, Fowler, Feathers) |
 | [surveying-architecture](skills/surveying-architecture/SKILL.md)     | Unlisted. Procedure behind `/survey-architecture`            |
+| [why](skills/why/SKILL.md)                                           | Unlisted, vendored from pstack. Cited history behind a piece of code; the one skill @comment-sicko may load |
 | [handling-errors](skills/handling-errors/SKILL.md)                   | Error handling best practices                               |
 
 **Design & Building:**
@@ -68,7 +70,10 @@ Reusable development patterns:
 | [planning-products](skills/planning-products/SKILL.md)               | Product feature definition from a PM perspective                 |
 | [architecting-systems](skills/architecting-systems/SKILL.md)         | Clean, scalable system architecture for the build phase          |
 | [domain-modeling](skills/domain-modeling/SKILL.md)                   | Keep a GLOSSARY.md and ADRs so names and decisions stay consistent |
-| [statechart](skills/statechart/SKILL.md)                             | Model-check a state machine in TLA+ and draw it as a Mermaid statechart |
+| [statechart](skills/statechart/SKILL.md)                             | Model-check a state machine in TLA+, or map a Lean 4 proof, and draw it in Mermaid (vendored from pstack) |
+| [gh-stack](skills/gh-stack/SKILL.md)                                 | Stacked PRs with gh-stack (vendored from github/gh-stack) |
+| [agent-browser](skills/agent-browser/SKILL.md)                       | Browser automation through the agent-browser CLI (vendored from vercel-labs/agent-browser) |
+| [skill-creator](skills/skill-creator/SKILL.md)                       | Create, edit and evaluate skills (vendored from anthropics/skills) |
 | [design](skills/design/SKILL.md)                                     | Frontend design skill                                            |
 | [onboarding-systems](skills/onboarding-systems/SKILL.md)             | Guided onboarding into complex microservices                     |
 
@@ -118,6 +123,7 @@ Specialists the Anvil orchestrator delegates to:
 | [@reviewer](anvil/agents/reviewer.md)                        | Comprehensive code and PR review                         |
 | [@convention-reviewer](anvil/agents/convention-reviewer.md)  | Convention compliance review                             |
 | [@devils-advocate](anvil/agents/devils-advocate.md)          | Rigorous critique of specs, plans, and designs           |
+| [@comment-sicko](anvil/agents/comment-sicko.md)              | Deletes comments and flags the code they excuse (vendored from pstack) |
 
 ---
 
@@ -156,7 +162,7 @@ The root `anvil-plugin.json` points Anvil at `skills/`, `anvil/commands/`, and `
 
 ```bash
 /grill     # design doc; build now or park it
-/build     # early version, build note, devils-advocate, cleanup, review
+/build     # early version, build note, devils-advocate, cleanup, /no-comments, review
 ```
 
 **Clean up legacy code:**
@@ -181,7 +187,8 @@ dotagents/
 │   └── agents/         # Specialist agents
 ├── skills/             # Skills (<name>/SKILL.md)
 ├── plans/              # Design docs
-├── scripts/            # lint.py
+├── scripts/            # lint.py, vendor.py and its vendor.json lock
+├── licenses/           # Licenses of vendored sources
 └── assets/
 ```
 
@@ -189,7 +196,24 @@ A command is a `COMMAND.md` prompt, with any references it reads alongside it.
 
 ## Linting
 
-Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR). It checks the files against what Anvil actually reads: skill names and description length, frontmatter keys Anvil ignores, `$UPPER` words that would become required command arguments, `references/` and `scripts/` paths that don't resolve, `skills:` and `delegates_to:` entries, unlisted skills nothing names, and hard-wrapped paragraphs.
+Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR). It checks the files against what Anvil actually reads: skill names and description length, frontmatter keys Anvil ignores, `$UPPER` words that would become required command arguments, `references/` and `scripts/` paths that don't resolve, `skills:` and `delegates_to:` entries, unlisted skills nothing names, hard-wrapped paragraphs, and vendored files edited by hand.
+
+## Vendored files
+
+Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT), `gh-stack` from [github/gh-stack](https://github.com/github/gh-stack) (MIT), `skill-creator` from [anthropics/skills](https://github.com/anthropics/skills) (Apache-2.0, license inside the skill) and `agent-browser` from [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) (Apache-2.0). Their licenses are in `licenses/`. They replace hand-installed copies, which no installer kept current. Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand.
+
+`/no-comments` is our own rewrite of pstack's `no-comments` skill, since that one depends on pstack's workflow skills and Cursor's tools. It's listed under `rewrites` in the lock, so sync says when upstream's version changes and you compare the two by hand. Where ours differs:
+
+- A fix that needs a redesign is reported open rather than shaped with pstack's `/architect`.
+- A diff scope covers only the lines the diff adds or changes, and leaves generated and vendored files alone.
+- It keeps tool directives and comments the repo's own conventions require, and restores any deletion that breaks tests, lint or the type checker.
+- Unattended, it keeps a constraint comment and reports it open, where upstream deletes it.
+
+```bash
+python3 scripts/vendor.py sync               # re-copy at the pinned commit and say whether upstream has moved
+python3 scripts/vendor.py sync pstack HEAD   # move one source to upstream's latest (or a tag), keeping our frontmatter
+git status; git diff                         # review what upstream changed, including new files
+```
 
 ## Resources
 

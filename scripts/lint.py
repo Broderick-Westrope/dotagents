@@ -8,12 +8,15 @@ import re
 import sys
 from pathlib import Path
 
+import vendor
+
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 COMMANDS = ROOT / "anvil" / "commands"
 AGENTS = ROOT / "anvil" / "agents"
 
-EXCLUDED_DIRS = [SKILLS / "statechart" / "scripts" / "test" / "corpus"]
+# Upstream owns vendored bodies, so only their frontmatter is ours to lint.
+VENDORED = vendor.vendored_paths()
 
 # Listed skill descriptions load into every session, so keep them short.
 MAX_DESCRIPTION_BYTES = 300
@@ -27,9 +30,8 @@ COMMAND_KEYS = {"description", "argument_hint", "skills", "user_only", "chief", 
 AGENT_KEYS = {"delegates_to", "role", "delegate_when", "dont_delegate_when", "model", "reasoning_effort", "think", "tools", "skills", "mcps", "routing_hint", "branch_summarizer"}
 
 # Skills that live outside this repo: Anvil's builtins
-# (internal/skills/builtin) and ones installed separately.
+# (internal/skills/builtin) and the company's euc- skills.
 BUILTIN_SKILLS = {"anvil-config", "anvil-hooks", "choosing-extension-types", "finishing-a-development-branch", "jq", "using-git-worktrees"}
-EXTERNAL_SKILLS = {"agent-browser"}
 EXTERNAL_SKILL_PREFIXES = ("euc-",)
 
 # Anvil turns every $UPPER word in a command body into a required argument
@@ -46,8 +48,8 @@ def fail(path, line, message):
     failures.append(f"{path.relative_to(ROOT)}:{line}: {message}")
 
 
-def excluded(path):
-    return any(d in path.parents for d in EXCLUDED_DIRS)
+def vendored(path):
+    return any(path == v or v in path.parents for v in VENDORED)
 
 
 def unquote(value):
@@ -104,13 +106,13 @@ def check_keys(path, key_lines, allowed):
 
 
 def skill_exists(name):
-    return (SKILLS / name / "SKILL.md").is_file() or name in BUILTIN_SKILLS or name in EXTERNAL_SKILLS or name.startswith(EXTERNAL_SKILL_PREFIXES)
+    return (SKILLS / name / "SKILL.md").is_file() or name in BUILTIN_SKILLS or name.startswith(EXTERNAL_SKILL_PREFIXES)
 
 
 def check_skill_refs(path, fields, key_lines):
     for name in list_value(fields.get("skills", "")):
         if not skill_exists(name):
-            fail(path, key_lines["skills"], f"skills entry {name!r} is not a skill in skills/, an Anvil builtin or the external allowlist")
+            fail(path, key_lines["skills"], f"skills entry {name!r} is not a skill in skills/, an Anvil builtin or the euc- prefix")
 
 
 def check_skills():
@@ -182,7 +184,7 @@ def check_agents():
 def markdown_files():
     files = [ROOT / "README.md"]
     for base in (SKILLS, COMMANDS, AGENTS):
-        files += [p for p in base.rglob("*.md") if not excluded(p)]
+        files += list(base.rglob("*.md"))
     return sorted(files)
 
 
@@ -240,8 +242,11 @@ def main():
     check_commands()
     check_agents()
     for path in markdown_files():
+        if vendored(path):
+            continue
         check_resource_paths(path)
         check_paragraphs(path)
+    failures.extend(vendor.problems())
     for failure in failures:
         print(failure)
     if failures:

@@ -6,7 +6,7 @@
 
 1. Make code self-documenting (naming, structure)
 2. Use type systems for contracts
-3. Add comments only for WHY, never WHAT
+3. Add comments only for constraints the code cannot express and we cannot change
 
 ## When NOT to Comment
 
@@ -18,41 +18,34 @@
 
 ## When TO Comment
 
-### WHY, Not WHAT
+Only for what the code cannot say and we cannot change. This is the keep list `/no-comments` enforces, so a comment written outside it gets deleted there.
+
+### Constraints from outside our code
+
+An external dependency, platform, vendor or protocol forces the behavior, ideally with a link:
 
 ```typescript
-// Use exponential backoff - service rate-limits after 3 rapid failures
-const backoffMs = Math.pow(2, attempts) * 1000;
-```
-
-### Gotchas and Edge Cases
-
-```typescript
-// IMPORTANT: Assumes UTC - local timezone causes date drift
-const dayStart = new Date(date.setHours(0, 0, 0, 0));
-```
-
-### External Context
-
-```typescript
-// Workaround for Safari flexbox bug (JIRA-1234)
+// The payments API rate-limits after 3 rapid failures, so back off exponentially
+// Workaround for Safari collapsing flex children without min-width
 // Per RFC 7231 §6.5.4, return 404 for missing resources
 ```
 
-### Performance Decisions
+### Contracts and directives
 
-```typescript
-// Map for O(1) lookup - benchmarked 3x faster than array.find() at n>100
-const userMap = new Map(users.map(u => [u.id, u]));
-```
+Doc comments that define a public API, license headers, directives tools read (`//go:build`, `//go:generate`, `// prettier-ignore`, a shebang), lint suppressions whose rule is faulty, pedantic or style-only, and TODOs in the repo's format (below).
 
 ## Refactor Before Commenting
+
+A surprise in our own code is a design problem. Reshape the code so it needs no comment:
 
 | Instead of comment | Refactor to |
 |-------------------|-------------|
 | `// Get active users` | `const activeUsers = users.filter(u => u.isActive)` |
 | `// 86400000 ms = 1 day` | `const ONE_DAY_MS = 24 * 60 * 60 * 1000` |
 | `// Handle error case` | Extract to `handleAuthError(err)` |
+| `// IMPORTANT: Assumes UTC - local timezone causes date drift` | `startOfUtcDay(date)`, or a type that only holds UTC dates |
+| `// Map for O(1) lookup - benchmarked 3x faster` | `usersById`, with the benchmark in the commit message |
+| `// eslint-disable-next-line no-floating-promises` | Await or handle the promise |
 
 ## TODO Format
 
@@ -69,5 +62,5 @@ Ticket references belong only in TODOs. Elsewhere they go in commit messages and
 
 1. **Necessity** - Can code be refactored to eliminate comment?
 2. **Accuracy** - Does comment match current behavior?
-3. **Value** - Does it explain WHY, not WHAT?
+3. **Value** - Does it name a constraint from outside our code, a contract or a directive?
 4. **Actionability** - TODOs have ticket references?
