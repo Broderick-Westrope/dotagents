@@ -26,13 +26,13 @@ A vendor, platform or protocol forces the behavior, ideally with a link:
 
 ```typescript
 // The payments API rate-limits after 3 rapid failures, so back off exponentially
-// Workaround for Safari flexbox bug (JIRA-1234)
+// Workaround for Safari collapsing flex children without min-width
 // Per RFC 7231 §6.5.4, return 404 for missing resources
 ```
 
 ### Contracts and directives
 
-Doc comments that define a public API, license headers, formatter directives such as `// prettier-ignore`, and lint suppressions whose rule is faulty or style-only.
+Doc comments that define a public API, license headers, directives tools read (`//go:build`, `//go:generate`, `// prettier-ignore`, a shebang), lint suppressions whose rule is faulty or style-only, and TODOs in the repo's format (below).
 
 ## Refactor Before Commenting
 
@@ -62,5 +62,5 @@ Ticket references belong only in TODOs. Elsewhere they go in commit messages and
 
 1. **Necessity** - Can code be refactored to eliminate comment?
 2. **Accuracy** - Does comment match current behavior?
-3. **Value** - Does it name a constraint from outside our code, or a contract?
+3. **Value** - Does it name a constraint from outside our code, a contract or a directive?
 4. **Actionability** - TODOs have ticket references?
