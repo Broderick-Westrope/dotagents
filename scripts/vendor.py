@@ -12,7 +12,6 @@ changes. Review an update with git diff before committing it.
 
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -63,16 +62,16 @@ def digest(dest):
         data = f.read_bytes()
         if is_entry(f):
             data = split_frontmatter(data.decode())[1].encode()
-        mode = b"x" if os.access(f, os.X_OK) else b"-"
+        mode = b"x" if f.stat().st_mode & 0o111 else b"-"
         h.update(str(f.relative_to(ROOT)).encode() + b"\0" + mode + data + b"\0")
     return h.hexdigest()
 
 
-def git(*args, cwd):
+def git(*args, cwd, ok=(0,)):
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-    if result.returncode != 0:
+    if result.returncode not in ok:
         sys.exit(f"git {' '.join(args)} failed:\n{result.stderr.strip()}")
-    return result.stdout.strip()
+    return result.stdout.rstrip()
 
 
 def fetch(repo, ref, paths, into):
@@ -113,6 +112,9 @@ def install(src, dest):
 
 def sync(names, ref):
     lock = load()
+    unknown = [n for n in names if n not in lock]
+    if unknown:
+        sys.exit(f"unknown source {', '.join(unknown)}; scripts/vendor.json has {', '.join(lock)}")
     for name in names:
         source = lock[name]
         rewrites = source.get("rewrites", {})
@@ -125,6 +127,10 @@ def sync(names, ref):
             dirty = git("status", "--porcelain", "--", *source["paths"].values(), cwd=ROOT)
             if dirty:
                 sys.exit(f"{name}: commit or discard these first, since sync replaces them:\n{dirty}")
+            incoming = [str(Path(local) / f.relative_to(tmp / upstream)) for upstream, local in source["paths"].items() for f in [tmp / upstream] + sorted((tmp / upstream).rglob("*")) if f.is_file()]
+            ignored = git("check-ignore", "--no-index", *incoming, cwd=ROOT, ok=(0, 1))
+            if ignored:
+                sys.exit(f"{name}: upstream ships files this repo ignores, so lint would never see them; narrow .gitignore:\n{ignored}")
             for upstream, rewrite in rewrites.items():
                 sha256 = hashlib.sha256((tmp / upstream).read_bytes()).hexdigest()
                 if rewrite.get("sha256") != sha256:
@@ -160,7 +166,7 @@ def problems():
             if not dest.exists():
                 found.append(f"{local}: missing; run python3 scripts/vendor.py sync {name}")
             elif digest(dest) != source.get("digests", {}).get(local):
-                found.append(f"{local}: differs from {source['repo']} @ {source['ref'][:7]}; change it upstream or rerun python3 scripts/vendor.py sync {name}, keeping edits to entry-file frontmatter only")
+                found.append(f"{local}: differs from {source['repo']} @ {source['ref'][:7]}; discard the edit (git checkout -- {local}) or make it upstream; only entry-file frontmatter is ours to change")
     return found
 
 
