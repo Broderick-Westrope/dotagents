@@ -18,6 +18,12 @@
       "anvil/agents/comment-sicko.md": "a7fec05c6cf898aefadcc3cdaa804e0cbf91eaaf143706d1dc38d7cb63a81dd5",
       "skills/why/SKILL.md": "2fd89b1359f51c5bbe7bd0df1b5d938b5c4e883f696a0966becdd9ea282cfcaa",
       "skills/statechart/SKILL.md": "b229555348625862d64e5aed89a2ef2fde0df79547d4799bbe917dcb32df996f"
+    },
+    "rewrites": {
+      "pstack/skills/no-comments/SKILL.md": {
+        "ours": "anvil/commands/no-comments/COMMAND.md",
+        "sha256": "054a46f2662c725add02d9e0440d8dcb4351f3bd0afcf797acc22a501b527b54"
+      }
     }
   }
 }

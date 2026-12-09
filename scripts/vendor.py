@@ -114,9 +114,18 @@ def sync(names, ref):
     lock = load()
     for name in names:
         source = lock[name]
+        rewrites = source.get("rewrites", {})
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            sha = fetch(source["repo"], ref or source["ref"], list(source["paths"]), tmp)
+            sha = fetch(source["repo"], ref or source["ref"], [*source["paths"], *rewrites], tmp)
+            missing = [p for p in [*source["paths"], *rewrites] if not (tmp / p).exists()]
+            if missing:
+                sys.exit(f"{name} @ {sha[:7]} has no {', '.join(missing)}; update scripts/vendor.json")
+            for upstream, rewrite in rewrites.items():
+                sha256 = hashlib.sha256((tmp / upstream).read_bytes()).hexdigest()
+                if rewrite.get("sha256") != sha256:
+                    print(f"{upstream}: new or changed upstream; compare it with our rewrite {rewrite['ours']}")
+                    rewrite["sha256"] = sha256
             source["ref"] = sha
             source["digests"] = {}
             seen = source.get("upstream_frontmatter", {})
@@ -129,11 +138,12 @@ def sync(names, ref):
                         print(f"{path}: upstream frontmatter is new or changed; carry over what still applies:\n{frontmatter}")
                 source["digests"][local] = digest(ROOT / local)
         print(f"{name}: {source['repo']} @ {sha}")
-        if not ref:
-            head = git("ls-remote", source["repo"], "HEAD", cwd=ROOT).split()[0]
-            if head != sha:
-                print(f"{name}: upstream HEAD is {head[:7]}; run python3 scripts/vendor.py sync {name} HEAD to move to it")
     save(lock)
+    if not ref:
+        for name in names:
+            head = git("ls-remote", lock[name]["repo"], "HEAD", cwd=ROOT).split()[0]
+            if head != lock[name]["ref"]:
+                print(f"{name}: upstream HEAD is {head[:7]}; run python3 scripts/vendor.py sync {name} HEAD to move to it")
     print("Review with git diff. New entry files keep upstream frontmatter, which lint.py rejects until you replace it.")
 
 
