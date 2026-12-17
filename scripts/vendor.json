@@ -68,5 +68,20 @@
     "upstream_frontmatter": {
       "skills/agent-browser/SKILL.md": "e05d22b3addc5c11e0e0f12604eedcb5bb98052ed0135936b5ef3609411611a3"
     }
+  },
+  "hex": {
+    "repo": "https://github.com/anomalyco/hex",
+    "ref": "b8c538f81349583cc2b8ccc72a35692011a74c99",
+    "paths": {
+      "skills/hex-annotate": "skills/hex-annotate",
+      "LICENSE": "licenses/hex-LICENSE"
+    },
+    "digests": {
+      "skills/hex-annotate": "0951b5da8498e1b71122cf1e719b31c738e2114991093c4944627b1b155bfc7a",
+      "licenses/hex-LICENSE": "5015c3f14a6db14d1b9d81bcb6617d083562c6cb78f65d9f9c0a6fc7134968a2"
+    },
+    "upstream_frontmatter": {
+      "skills/hex-annotate/SKILL.md": "af29216db22b7fdefbe7872a38791465abbf658efbeebadc7db08e4114813e27"
+    }
   }
 }
