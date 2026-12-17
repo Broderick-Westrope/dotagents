@@ -73,6 +73,7 @@ Reusable development patterns:
 | [statechart](skills/statechart/SKILL.md)                             | Model-check a state machine in TLA+, or map a Lean 4 proof, and draw it in Mermaid (vendored from pstack) |
 | [gh-stack](skills/gh-stack/SKILL.md)                                 | Stacked PRs with gh-stack (vendored from github/gh-stack) |
 | [agent-browser](skills/agent-browser/SKILL.md)                       | Browser automation through the agent-browser CLI (vendored from vercel-labs/agent-browser) |
+| [hex-annotate](skills/hex-annotate/SKILL.md)                         | Reading Hex Annotate screen captures and the `hex annotate` CLI (vendored from anomalyco/hex) |
 | [skill-creator](skills/skill-creator/SKILL.md)                       | Create, edit and evaluate skills (vendored from anthropics/skills) |
 | [design](skills/design/SKILL.md)                                     | Frontend design skill                                            |
 | [onboarding-systems](skills/onboarding-systems/SKILL.md)             | Guided onboarding into complex microservices                     |
@@ -200,7 +201,7 @@ Run `python3 scripts/lint.py` before committing (CI runs it on every push and PR
 
 ## Vendored files
 
-Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT), `gh-stack` from [github/gh-stack](https://github.com/github/gh-stack) (MIT), `skill-creator` from [anthropics/skills](https://github.com/anthropics/skills) (Apache-2.0, license inside the skill) and `agent-browser` from [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) (Apache-2.0). Their licenses are in `licenses/`. They replace hand-installed copies, which no installer kept current. Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand.
+Some skills and agents are copied from other repos at a pinned commit, listed in `scripts/vendor.json`: currently `statechart`, `why` and `@comment-sicko` from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT), `gh-stack` from [github/gh-stack](https://github.com/github/gh-stack) (MIT), `skill-creator` from [anthropics/skills](https://github.com/anthropics/skills) (Apache-2.0, license inside the skill), `agent-browser` from [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) (Apache-2.0), and `hex-annotate` from [anomalyco/hex](https://github.com/anomalyco/hex) (MIT). Their licenses are in `licenses/`. They replace hand-installed copies, which no installer kept current. Upstream owns their contents; only the frontmatter of a vendored `SKILL.md` or agent file is ours, since Anvil reads different keys. Lint checks only their frontmatter, and fails when anything else in them changes by hand.
 
 `/no-comments` is our own rewrite of pstack's `no-comments` skill, since that one depends on pstack's workflow skills and Cursor's tools. It's listed under `rewrites` in the lock, so sync says when upstream's version changes and you compare the two by hand. Where ours differs:
 
