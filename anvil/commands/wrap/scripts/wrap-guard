@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse guard for /wrap's unattended runs, which auto-approve every
-permission prompt. It acts only when HUB_WRAP is set (hublib sets it) and
+permission prompt. It acts only when HUB_WRAP is set (hublib sets it), and
+otherwise prints {"skipped": true} so Anvil marks the run as skipped. It
 allows a short list of read and commit commands; everything else is denied,
 so an unattended run can't discard or move uncommitted work, post or push.
 Health checks (HUB_WRAP=health) may also `git rm` and `git mv` absolute paths
@@ -120,7 +121,7 @@ def check_path(path):
 
 def main():
     if not os.environ.get("HUB_WRAP"):
-        print("{}")
+        print(json.dumps({"skipped": True}))
         return
     try:
         tool_input = json.load(sys.stdin).get("tool_input") or {}
