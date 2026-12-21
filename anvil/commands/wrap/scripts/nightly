@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Nightly tooling run: work through the Tonight list while Brodie sleeps.
+
+Runs one fresh non-interactive Anvil session that follows the procedure in
+NIGHTLY_PROCEDURE (default ~/dev/topics/tooling/nightly.md): it takes the
+Tonight list in that topic's open.md, builds, opens PRs on Brodie's own repos,
+merges the ones that are green and reviewed, and writes a morning report.
+
+It runs under the wrap guard's `nightly` mode, which adds the run's own limits
+to the deny rules Anvil keeps for unattended runs. This script adds the rest:
+it starts only between START_HOURS (so a job launchd runs late on wake, in the
+morning, does nothing), only when commits can be signed, one run at a time,
+and it stops the run once its sessions have spent SPEND_CAP dollars or it has
+run for TIMEOUT seconds.
+
+  nightly                run it (outside START_HOURS it logs and exits)
+  nightly --dry-run      check everything, then run a short read-only session
+                         under the `nightly-dry` guard with a $3 cap
+  nightly --print        print the prompt instead of running it
+"""
+
+import argparse
+import fcntl
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hublib  # noqa: E402
+
+PROCEDURE = Path(os.path.expanduser(os.environ.get("NIGHTLY_PROCEDURE", "~/dev/topics/tooling/nightly.md")))
+LOCK = hublib.STATE / "nightly.lock"
+RUN_DIR = hublib.RUNS_DIR / "nightly"
+START_HOURS = (22, 23, 0, 1, 2)
+SPEND_CAP = float(os.environ.get("NIGHTLY_SPEND_CAP", "150"))
+DRY_SPEND_CAP = 3.0
+TIMEOUT = 7 * 3600
+DRY_TIMEOUT = 900
+POLL_SECONDS = 60
+
+PROMPT = (
+    "This is Brodie's unattended nightly tooling run; he's asleep and nobody answers questions during it. "
+    "It's {now}. Follow the procedure in {procedure}. Write the morning report to {report}. "
+    "This run stops itself once it has spent ${cap:.0f}, so finish and record each piece of work before starting the next. "
+    "End with one line starting `Nightly:`."
+)
+
+DRY_PROMPT = (
+    "This is a dry run of Brodie's nightly tooling run, to check it can start; change nothing. It's {now}. "
+    "Read {procedure} and the Tonight section of the open-items file it names, then end with one line: "
+    "`Nightly dry run: would take <the items you'd take, in a few words each, or none>`. "
+    "Don't build, edit, commit, push or start subagents."
+)
+
+
+def report_date(now):
+    """The morning the report is read: tomorrow's date for a run started in the evening."""
+    if time.localtime(now).tm_hour >= 12:
+        now += 86400
+    return time.strftime("%Y-%m-%d", time.localtime(now))
+
+
+def run_cost(started):
+    """Dollars spent so far by the run's session and every session under it, by the run's working directory."""
+    try:
+        conn = hublib.connect()
+    except sqlite3.Error:
+        return 0.0
+    try:
+        row = conn.execute(
+            "with recursive tree(id) as ("
+            " select id from sessions where working_dir = ? and created_at >= ? and coalesce(parent_session_id, '') = ''"
+            " union select s.id from sessions s join tree t on s.parent_session_id = t.id)"
+            " select coalesce(sum(cost - cost_rolled_up), 0) from sessions where id in (select id from tree)",
+            (str(RUN_DIR), int(started) - 5),
+        ).fetchone()
+        return float(row[0] or 0)
+    except sqlite3.Error:
+        return 0.0
+    finally:
+        conn.close()
+
+
+def run(prompt, guard, cap, timeout, log_path):
+    """Runs anvil until it exits, spends `cap` or passes `timeout`. Returns (exit code, last line, spent, stop reason)."""
+    command = ["anvil", "run", "--quiet", "--cwd", str(RUN_DIR), prompt]
+    env = dict(os.environ, PATH=hublib.PATH_ENV, HUB_WRAP=guard, WRAP_HUB=str(hublib.HUB), WRAP_WRITABLE=hublib.WRITABLE)
+    started = time.time()
+    stopped = ""
+    with open(log_path, "a") as log:
+        log.write("\n=== {} anvil run (guard {}, cap ${:.0f})\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), guard, cap))
+        log.flush()
+        out_path = log_path.with_suffix(".out")
+        with open(out_path, "w") as out:
+            process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=log, start_new_session=True)
+            awake = subprocess.Popen(["caffeinate", "-i", "-w", str(process.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            while process.poll() is None:
+                try:
+                    process.wait(timeout=POLL_SECONDS)
+                except subprocess.TimeoutExpired:
+                    pass
+                spent = run_cost(started)
+                if process.poll() is None and spent >= cap:
+                    stopped = "spend cap ${:.0f} reached (${:.2f})".format(cap, spent)
+                elif process.poll() is None and time.time() - started > timeout:
+                    stopped = "time limit {}h reached".format(timeout // 3600)
+                if stopped and process.poll() is None:
+                    log.write("{} stopping: {}\n".format(time.strftime("%H:%M:%S"), stopped))
+                    log.flush()
+                    os.killpg(process.pid, signal.SIGTERM)
+                    try:
+                        process.wait(timeout=60)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(process.pid, signal.SIGKILL)
+                        process.wait()
+            awake.kill()
+        output = out_path.read_text()
+        log.write(output)
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    last = next((line[line.find("Nightly"):] for line in reversed(lines) if "Nightly" in line), lines[-1] if lines else "")
+    return process.returncode, last, run_cost(started), stopped
+
+
+def note_stop(report, reason, spent):
+    """Puts a stopped run's reason at the top of its report, so the morning read says the run didn't finish."""
+    line = "**Run stopped by the nightly script: {}; spent about ${:.0f}.** What follows may be partial; check open PRs and worktrees.\n\n".format(reason, spent)
+    if report.exists():
+        text = report.read_text()
+        heading, _, rest = text.partition("\n")
+        report.write_text(heading + "\n\n" + line + rest.lstrip("\n") if heading.startswith("#") else line + text)
+    else:
+        report.write_text("# Nightly, {}\n\n{}The run wrote no report.\n".format(report.stem.split(" ")[0], line))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--print", action="store_true")
+    args = parser.parse_args()
+
+    hublib.ensure_dirs()
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    report = PROCEDURE.parent / "reports" / "{} Nightly.md".format(report_date(now))
+    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+    if args.dry_run:
+        prompt, guard, cap, timeout = DRY_PROMPT.format(now=stamp, procedure=PROCEDURE), "nightly-dry", DRY_SPEND_CAP, DRY_TIMEOUT
+    else:
+        prompt, guard, cap, timeout = PROMPT.format(now=stamp, procedure=PROCEDURE, report=report, cap=SPEND_CAP), "nightly", SPEND_CAP, TIMEOUT
+    if args.print:
+        print(prompt)
+        return 0
+
+    log_path = hublib.LOGS / "nightly-{}.log".format(time.strftime("%Y%m%d", time.localtime(now)))
+
+    def log(message):
+        with log_path.open("a") as handle:
+            handle.write("{} {}\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), message))
+        print(message)
+
+    if not args.dry_run and time.localtime(now).tm_hour not in START_HOURS:
+        log("outside the nightly window (starts between 22:00 and 03:00); nothing run")
+        return 0
+    if not PROCEDURE.exists():
+        log("no procedure at {}; nothing run".format(PROCEDURE))
+        return 1
+    lock = LOCK.open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        log("another nightly run is running")
+        return 0
+    if not hublib.can_sign():
+        log("can't sign commits; nothing run")
+        hublib.notify("Nightly run skipped", "Commits can't be signed. Log: {}".format(log_path))
+        return 1
+
+    code, last, spent, stopped = run(prompt, guard, cap, timeout, log_path)
+    log("exit {}, spent ${:.2f}{}: {}".format(code, spent, ", " + stopped if stopped else "", last))
+    if args.dry_run:
+        return 0 if code == 0 and last.startswith("Nightly dry run") else 1
+    if stopped:
+        note_stop(report, stopped, spent)
+        hublib.notify("Nightly run stopped", "{}. Report: {}".format(stopped, report.name))
+        return 1
+    hublib.notify("Nightly run done" if code == 0 else "Nightly run failed", last or "Exit {}. Log: {}".format(code, log_path))
+    return 0 if code == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

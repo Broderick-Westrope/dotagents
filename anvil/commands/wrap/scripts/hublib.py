@@ -158,7 +158,7 @@ def wrap_status(code, report, heads_before):
 
 
 def can_sign():
-    """Make a signed commit in a scratch repo; the 1Password SSH agent refuses while locked, as it is most nights."""
+    """Make a signed commit in a scratch repo; it fails when the signing agent is locked or git can't find the signing config."""
     env = dict(os.environ, PATH=PATH_ENV)
     with tempfile.TemporaryDirectory() as scratch:
         try:

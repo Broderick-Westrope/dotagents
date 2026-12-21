@@ -9,9 +9,11 @@ ones cost nothing. The last check is the later of the topic's newest `health:`
 commit and its newest ok row in state/health.tsv (a check with nothing to
 change commits nothing).
 
-Its commits need the SSH signing agent, which 1Password locks overnight, so it
-first makes a signed probe commit. If that fails it changes nothing and exits;
-/today runs it instead.
+Its commits need signing, so it first makes a signed probe commit. If that
+fails it changes nothing and exits; /today runs it instead. Until 22 Dec 2026
+every night's probe failed because launchd doesn't read ~/.zshrc, where
+GIT_CONFIG_GLOBAL (and the signing config it names) was set, not because the
+signing agent was locked; `install` now passes it to the jobs.
 
   health-check                run it
   health-check --dry-run      list due topics, run nothing
@@ -115,7 +117,7 @@ def main():
     log_path = hublib.LOGS / "health-{}.log".format(time.strftime("%Y%m%d"))
     if not hublib.can_sign():
         with log_path.open("a") as log:
-            log.write("{} can't sign commits (1Password locked?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
+            log.write("{} can't sign commits (is GIT_CONFIG_GLOBAL set in the job, and the signing agent unlocked?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
         print("can't sign commits; nothing checked")
         return 0
 

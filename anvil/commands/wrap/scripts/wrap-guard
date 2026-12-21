@@ -7,12 +7,21 @@ so an unattended run can't discard or move uncommitted work, post or push.
 Health checks (HUB_WRAP=health) may also `git rm` and `git mv` absolute paths
 inside the writable folders, without --force, which refuses files with
 uncommitted changes. Python scripts beside this guard may run in every mode.
+
+The nightly tooling run (HUB_WRAP=nightly) builds, opens PRs and merges, so it
+gets a denylist instead: Anvil still applies the user's deny rules there, and
+this adds the run's own limits (no GUI install, no apps or windows, no
+`--admin` merges or force pushes, nothing pushed to main or to work repos,
+nothing posted where others see it, edits only under the code and notes
+folders). Its dry run (HUB_WRAP=nightly-dry) gets the read list without
+`git add`, `git commit` or edits.
 """
 
 import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 
 READ_ONLY = {"rg", "grep", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "date", "echo", "printf", "pwd", "jq", "basename", "dirname", "test", "true"}
@@ -52,6 +61,8 @@ def segment_ok(words):
             return bool(paths) and all(os.path.isabs(os.path.expanduser(w)) and writable(w) for w in paths)
         if not rest or rest[0] not in GIT_OK:
             return False
+        if rest[0] in ("add", "commit") and os.environ.get("HUB_WRAP") == "nightly-dry":
+            return False
         if rest[0] == "add":
             return bool(rest[1:]) and not any(w in (".", "-A", "--all", "-u", "--update", ":/") for w in rest[1:])
         if rest[0] == "commit":
@@ -71,15 +82,19 @@ def segment_ok(words):
     return False
 
 
-def check_bash(command):
-    if "$(" in command or "`" in command:
-        deny("command substitution (commit with `git commit -m '<message>'`)")
+def tokenize(command):
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     try:
-        tokens = list(lexer)
+        return list(lexer)
     except ValueError:
         deny("a command that doesn't parse")
+
+
+def check_bash(command):
+    if "$(" in command or "`" in command:
+        deny("command substitution (commit with `git commit -m '<message>'`)")
+    tokens = tokenize(command)
     words = []
     skip = False
     for index, token in enumerate(tokens + [";"]):
@@ -103,6 +118,110 @@ def check_bash(command):
             words.append(token)
 
 
+NIGHTLY_BLOCKED = {"open", "osascript", "launchctl", "killall", "pkill", "shutdown", "reboot"}
+WORK_OWNER = "eucalyptusvc"
+OWN_OWNER = "Broderick-Westrope"
+GH_WRITE_ANY = {("pr", "comment"), ("pr", "review"), ("issue", "comment"), ("issue", "create"), ("issue", "edit"), ("issue", "close"), ("issue", "reopen"), ("release", "create"), ("release", "upload"), ("release", "edit"), ("release", "delete"), ("repo", "create"), ("repo", "delete"), ("repo", "edit"), ("gist", "create"), ("gist", "edit")}
+GH_WRITE_OWN = {("pr", "create"), ("pr", "merge"), ("pr", "edit"), ("pr", "close"), ("pr", "ready"), ("pr", "reopen")}
+
+
+def origin_owner(directory):
+    result = subprocess.run(["git", "-C", directory, "remote", "get-url", "origin"], capture_output=True, text=True, check=False, timeout=5)
+    url = result.stdout.strip()
+    if WORK_OWNER in url:
+        return WORK_OWNER
+    return OWN_OWNER if OWN_OWNER in url else url
+
+
+def nightly_segment(words, directory):
+    """Returns why a nightly run may not run this command, or None."""
+    while words and re.match(r"^\w+=\S*$", words[0]):
+        words = words[1:]
+    if not words:
+        return None
+    head, rest = os.path.basename(words[0]), words[1:]
+    if head in NIGHTLY_BLOCKED:
+        return "`{}` (no apps, windows or services)".format(head)
+    if head == "task" and any("install-gui" in w for w in rest):
+        return "`task install-gui` (Brodie installs the GUI himself)"
+    if head == "rm" and any(w in ("/", "~", "~/", os.path.expanduser("~"), "$HOME") for w in rest):
+        return "removing a home or root folder"
+    if head == "git":
+        while len(rest) >= 2 and rest[0] in ("-C", "-c"):
+            if rest[0] == "-C":
+                directory = os.path.join(directory, os.path.expanduser(rest[1]))
+            rest = rest[2:]
+        if rest and rest[0] == "push":
+            args = rest[1:]
+            if any(w in ("-f", "--force", "--mirror", "--all", "--delete", "-d") or (w.startswith("+")) for w in args):
+                return "a force, mirror or delete push (use --force-with-lease on your own branch)"
+            if any(w in ("main", "master") or w.endswith((":main", ":master", ":refs/heads/main", ":refs/heads/master")) for w in args):
+                return "pushing to main (merge through a green, reviewed PR)"
+            if origin_owner(directory) == WORK_OWNER:
+                return "pushing to a work repo"
+        return None
+    if head == "gh":
+        repo = ""
+        kept = []
+        for index, word in enumerate(rest):
+            if word in ("-R", "--repo"):
+                continue
+            if index and rest[index - 1] in ("-R", "--repo"):
+                repo = word
+                continue
+            kept.append(word)
+        pair = tuple(kept[:2])
+        if pair in GH_WRITE_ANY:
+            return "`gh {}` (nothing posted where others see it)".format(" ".join(pair))
+        if pair == ("pr", "merge") and "--admin" in kept:
+            return "`gh pr merge --admin` (never bypass branch protection)"
+        owner = repo.split("/")[0] if repo else origin_owner(directory)
+        if pair in GH_WRITE_OWN and owner != OWN_OWNER:
+            return "`gh {}` outside {}'s own repos".format(" ".join(pair), OWN_OWNER)
+        if kept and kept[0] == "api":
+            writes = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
+            if any(w.startswith(writes) for w in kept[1:]) or any("mutation" in w for w in kept[1:]):
+                return "a `gh api` write (use `gh pr` commands on your own repos)"
+    return None
+
+
+def check_nightly_bash(command, directory):
+    words = []
+    for token in tokenize(command) + [";"]:
+        if token in OPERATORS:
+            if words and words[0] == "cd" and len(words) > 1:
+                directory = os.path.join(directory, os.path.expanduser(words[1]))
+            reason = nightly_segment(words, directory)
+            if reason:
+                deny(reason)
+            words = []
+        elif not (token and set(token) <= set("<>&")):
+            words.append(token)
+
+
+def nightly_writable(path):
+    path = os.path.normpath(os.path.abspath(os.path.expanduser(path)))
+    home = os.path.expanduser("~")
+    roots = [os.path.join(home, "dev"), os.path.join(home, "Library", "Application Support", "wtp"), os.path.join(home, "vaults", "personal"), "/tmp", "/private/tmp"]
+    return any(path.startswith(root + os.sep) for root in roots)
+
+
+def check_nightly(tool, tool_input):
+    if tool == "bash":
+        directory = tool_input.get("working_dir") or os.getcwd()
+        check_nightly_bash(os.environ.get("ANVIL_TOOL_INPUT_COMMAND") or tool_input.get("command", ""), os.path.expanduser(directory))
+    elif tool in ("edit", "multiedit", "write", "download"):
+        path = os.environ.get("ANVIL_TOOL_INPUT_FILE_PATH") or tool_input.get("file_path", "")
+        if not nightly_writable(path):
+            deny("writing {}, outside ~/dev, the wtp worktrees, the vault and /tmp".format(path))
+    elif tool.startswith("mcp_"):
+        if not (tool.startswith("mcp_Muninn_") or READISH.search(tool)):
+            deny("MCP tool {}, which may post".format(tool))
+    elif tool == "call_mcp_tool":
+        if not READISH.search(tool_input.get("tool", "")):
+            deny("MCP tool {}, which may post".format(tool_input.get("tool", "")))
+
+
 def writable_roots():
     return os.environ.get("WRAP_WRITABLE", "{0}/dev/topics:{0}/vaults/personal".format(os.path.expanduser("~")))
 
@@ -115,6 +234,8 @@ def writable(path):
 
 
 def check_path(path):
+    if os.environ.get("HUB_WRAP") == "nightly-dry":
+        deny("editing {} in a dry run".format(path))
     if not writable(path):
         deny("editing {}, outside {}".format(path, writable_roots()))
 
@@ -128,6 +249,10 @@ def main():
     except ValueError:
         tool_input = {}
     tool = os.environ.get("ANVIL_TOOL_NAME", "")
+    if os.environ.get("HUB_WRAP") == "nightly":
+        check_nightly(tool, tool_input)
+        print("{}")
+        return
     if tool == "bash":
         check_bash(os.environ.get("ANVIL_TOOL_INPUT_COMMAND") or tool_input.get("command", ""))
     elif tool in ("edit", "multiedit", "write"):
