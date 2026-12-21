@@ -8,10 +8,10 @@ merges the ones that are green and reviewed, and writes a morning report.
 
 It runs under the wrap guard's `nightly` mode, which adds the run's own limits
 to the deny rules Anvil keeps for unattended runs. This script adds the rest:
-it starts only between START_HOURS (so a job launchd runs late on wake, in the
-morning, does nothing), only when commits can be signed, one run at a time,
-and it stops the run once its sessions have spent SPEND_CAP dollars or it has
-run for TIMEOUT seconds.
+it starts only in START_HOURS (so a job launchd catches up on wake in the
+morning does nothing), only when commits can be signed and the toolchain and
+Anvil binary pass a preflight, one run at a time, and it stops the run once its
+sessions have spent SPEND_CAP dollars or at DEADLINE, whichever comes first.
 
   nightly                run it (outside START_HOURS it logs and exits)
   nightly --dry-run      check everything, then run a short read-only session
@@ -35,17 +35,23 @@ import hublib  # noqa: E402
 PROCEDURE = Path(os.path.expanduser(os.environ.get("NIGHTLY_PROCEDURE", "~/dev/topics/tooling/nightly.md")))
 LOCK = hublib.STATE / "nightly.lock"
 RUN_DIR = hublib.RUNS_DIR / "nightly"
-START_HOURS = (22, 23, 0, 1, 2)
+START_HOURS = (23, 0)
+DEADLINE = (6, 30)
 SPEND_CAP = float(os.environ.get("NIGHTLY_SPEND_CAP", "150"))
 DRY_SPEND_CAP = 3.0
-TIMEOUT = 7 * 3600
 DRY_TIMEOUT = 900
 POLL_SECONDS = 60
+COST_FAILURES_TO_STOP = 5
+ANVIL_REPO = hublib.HOME / "dev" / "helse" / "anvil"
+# The first Anvil commit whose auto-approved runs keep the user's deny rules; older binaries skip them.
+DENY_RULES_COMMIT = os.environ.get("NIGHTLY_MIN_ANVIL_COMMIT", "ad9d0d6a5")
+GOBIN = hublib.HOME / ".local" / "bin"
+PATH_ENV = ":".join([str(GOBIN), str(hublib.HOME / ".local" / "share" / "mise" / "shims"), str(hublib.HOME / ".cargo" / "bin"), hublib.PATH_ENV])
 
 PROMPT = (
     "This is Brodie's unattended nightly tooling run; he's asleep and nobody answers questions during it. "
     "It's {now}. Follow the procedure in {procedure}. Write the morning report to {report}. "
-    "This run stops itself once it has spent ${cap:.0f}, so finish and record each piece of work before starting the next. "
+    "This run is stopped once it has spent ${cap:.0f} or at {deadline}, so finish and record each piece of work before starting the next. "
     "End with one line starting `Nightly:`."
 )
 
@@ -64,12 +70,47 @@ def report_date(now):
     return time.strftime("%Y-%m-%d", time.localtime(now))
 
 
+def deadline_after(started):
+    """The next DEADLINE (06:30) after the start, so a run never reaches the workday."""
+    local = time.localtime(started)
+    end = time.mktime((local.tm_year, local.tm_mon, local.tm_mday, DEADLINE[0], DEADLINE[1], 0, 0, 0, -1))
+    return end if end > started else end + 86400
+
+
+def run_env(guard):
+    return dict(os.environ, PATH=PATH_ENV, GOBIN=str(GOBIN), HUB_WRAP=guard, WRAP_HUB=str(hublib.HUB), WRAP_WRITABLE=hublib.WRITABLE)
+
+
+def preflight(env):
+    """Returns what stops the run from building and installing as Brodie's shell would, or an empty string."""
+    checks = [
+        (["go", "version"], "go isn't on the job's PATH"),
+        (["task", "--version"], "task isn't on the job's PATH"),
+        (["gh", "auth", "status"], "gh isn't signed in"),
+    ]
+    for command, problem in checks:
+        try:
+            if subprocess.run(command, env=env, capture_output=True, timeout=60, check=False).returncode != 0:
+                return problem
+        except (OSError, subprocess.TimeoutExpired):
+            return problem
+    gobin = subprocess.run(["go", "env", "GOBIN"], env=env, capture_output=True, text=True, check=False).stdout.strip()
+    if gobin != str(GOBIN):
+        return "GOBIN is {!r}, so task install would miss {}".format(gobin, GOBIN)
+    version = subprocess.run(["anvil", "--version"], env=env, capture_output=True, text=True, check=False).stdout.strip()
+    built = version.rsplit("-", 1)[-1] if "-" in version else ""
+    ancestor = subprocess.run(["git", "-C", str(ANVIL_REPO), "merge-base", "--is-ancestor", DENY_RULES_COMMIT, built], env=env, capture_output=True, check=False)
+    if not built or ancestor.returncode != 0:
+        return "the installed anvil ({}) predates {}, which keeps deny rules in unattended runs".format(version or "unknown", DENY_RULES_COMMIT)
+    return ""
+
+
 def run_cost(started):
-    """Dollars spent so far by the run's session and every session under it, by the run's working directory."""
+    """Dollars spent so far by the run's session and every session under it, by the run's working directory; None when the database can't be read."""
     try:
         conn = hublib.connect()
     except sqlite3.Error:
-        return 0.0
+        return None
     try:
         row = conn.execute(
             "with recursive tree(id) as ("
@@ -80,17 +121,32 @@ def run_cost(started):
         ).fetchone()
         return float(row[0] or 0)
     except sqlite3.Error:
-        return 0.0
+        return None
     finally:
         conn.close()
 
 
-def run(prompt, guard, cap, timeout, log_path):
-    """Runs anvil until it exits, spends `cap` or passes `timeout`. Returns (exit code, last line, spent, stop reason)."""
+def stop(process):
+    """SIGINT first, which Anvil handles by cancelling its run and the commands it started; SIGKILL if it hasn't exited in two minutes."""
+    for sig, wait in ((signal.SIGINT, 120), (signal.SIGKILL, 30)):
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            return
+        try:
+            process.wait(timeout=wait)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def run(prompt, guard, cap, end_at, log_path):
+    """Runs anvil until it exits, spends `cap` or reaches `end_at`. Returns (exit code, last line, spent, stop reason)."""
     command = ["anvil", "run", "--quiet", "--cwd", str(RUN_DIR), prompt]
-    env = dict(os.environ, PATH=hublib.PATH_ENV, HUB_WRAP=guard, WRAP_HUB=str(hublib.HUB), WRAP_WRITABLE=hublib.WRITABLE)
+    env = run_env(guard)
     started = time.time()
     stopped = ""
+    spent, cost_failures = 0.0, 0
     with open(log_path, "a") as log:
         log.write("\n=== {} anvil run (guard {}, cap ${:.0f})\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), guard, cap))
         log.flush()
@@ -103,26 +159,32 @@ def run(prompt, guard, cap, timeout, log_path):
                     process.wait(timeout=POLL_SECONDS)
                 except subprocess.TimeoutExpired:
                     pass
-                spent = run_cost(started)
-                if process.poll() is None and spent >= cap:
+                cost = run_cost(started)
+                if cost is None:
+                    cost_failures += 1
+                else:
+                    spent, cost_failures = cost, 0
+                log.write("{} spent ${:.2f}{}\n".format(time.strftime("%H:%M:%S"), spent, "" if cost is not None else " (spend unreadable)"))
+                log.flush()
+                if process.poll() is not None:
+                    break
+                if spent >= cap:
                     stopped = "spend cap ${:.0f} reached (${:.2f})".format(cap, spent)
-                elif process.poll() is None and time.time() - started > timeout:
-                    stopped = "time limit {}h reached".format(timeout // 3600)
-                if stopped and process.poll() is None:
+                elif cost_failures >= COST_FAILURES_TO_STOP:
+                    stopped = "spend unreadable for {} minutes, so the cap couldn't be enforced".format(cost_failures * POLL_SECONDS // 60)
+                elif time.time() >= end_at:
+                    stopped = "deadline {:02d}:{:02d} reached".format(*DEADLINE) if guard == "nightly" else "time limit reached"
+                if stopped:
                     log.write("{} stopping: {}\n".format(time.strftime("%H:%M:%S"), stopped))
                     log.flush()
-                    os.killpg(process.pid, signal.SIGTERM)
-                    try:
-                        process.wait(timeout=60)
-                    except subprocess.TimeoutExpired:
-                        os.killpg(process.pid, signal.SIGKILL)
-                        process.wait()
+                    stop(process)
             awake.kill()
         output = out_path.read_text()
         log.write(output)
     lines = [line.strip() for line in output.splitlines() if line.strip()]
     last = next((line[line.find("Nightly"):] for line in reversed(lines) if "Nightly" in line), lines[-1] if lines else "")
-    return process.returncode, last, run_cost(started), stopped
+    final = run_cost(started)
+    return process.returncode, last, spent if final is None else final, stopped
 
 
 def note_stop(report, reason, spent):
@@ -148,9 +210,9 @@ def main():
     report = PROCEDURE.parent / "reports" / "{} Nightly.md".format(report_date(now))
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
     if args.dry_run:
-        prompt, guard, cap, timeout = DRY_PROMPT.format(now=stamp, procedure=PROCEDURE), "nightly-dry", DRY_SPEND_CAP, DRY_TIMEOUT
+        prompt, guard, cap, end_at = DRY_PROMPT.format(now=stamp, procedure=PROCEDURE), "nightly-dry", DRY_SPEND_CAP, now + DRY_TIMEOUT
     else:
-        prompt, guard, cap, timeout = PROMPT.format(now=stamp, procedure=PROCEDURE, report=report, cap=SPEND_CAP), "nightly", SPEND_CAP, TIMEOUT
+        prompt, guard, cap, end_at = PROMPT.format(now=stamp, procedure=PROCEDURE, report=report, cap=SPEND_CAP, deadline="{:02d}:{:02d}".format(*DEADLINE)), "nightly", SPEND_CAP, deadline_after(now)
     if args.print:
         print(prompt)
         return 0
@@ -163,7 +225,7 @@ def main():
         print(message)
 
     if not args.dry_run and time.localtime(now).tm_hour not in START_HOURS:
-        log("outside the nightly window (starts between 22:00 and 03:00); nothing run")
+        log("outside the nightly window (starts 23:00-00:59); nothing run")
         return 0
     if not PROCEDURE.exists():
         log("no procedure at {}; nothing run".format(PROCEDURE))
@@ -178,8 +240,13 @@ def main():
         log("can't sign commits; nothing run")
         hublib.notify("Nightly run skipped", "Commits can't be signed. Log: {}".format(log_path))
         return 1
+    problem = preflight(run_env(guard))
+    if problem:
+        log("preflight failed: {}; nothing run".format(problem))
+        hublib.notify("Nightly run skipped", problem)
+        return 1
 
-    code, last, spent, stopped = run(prompt, guard, cap, timeout, log_path)
+    code, last, spent, stopped = run(prompt, guard, cap, end_at, log_path)
     log("exit {}, spent ${:.2f}{}: {}".format(code, spent, ", " + stopped if stopped else "", last))
     if args.dry_run:
         return 0 if code == 0 and last.startswith("Nightly dry run") else 1

@@ -31,7 +31,7 @@ AGENTS_DIR = hublib.HOME / "Library" / "LaunchAgents"
 JOBS = {
     "dev.brodie.hub.weekly": {"script": "weekly", "calendar": {"Weekday": 1, "Hour": 4, "Minute": 0}},
     "dev.brodie.hub.health": {"script": "health-check", "calendar": {"Hour": 1, "Minute": 0}},
-    "dev.brodie.hub.nightly": {"script": "nightly", "calendar": {"Hour": 23, "Minute": 0}},
+    "dev.brodie.hub.nightly": {"script": "nightly", "calendar": {"Hour": 23, "Minute": 0}, "process_type": "Standard"},
 }
 
 
@@ -76,11 +76,13 @@ def launchctl(*args):
 
 def install_jobs(remove):
     domain = "gui/{}".format(os.getuid())
+    messages = []
     environment = {"PATH": hublib.PATH_ENV, "HOME": str(hublib.HOME), "WRAP_HUB": str(hublib.HUB), "WRAP_WRITABLE": hublib.WRITABLE}
     git_config = os.environ.get("GIT_CONFIG_GLOBAL")
     if git_config:
         environment["GIT_CONFIG_GLOBAL"] = git_config
-    messages = []
+    else:
+        messages.append("warning: GIT_CONFIG_GLOBAL isn't set in this shell, so the jobs read ~/.gitconfig; if your signing config lives elsewhere, every job's signing probe will fail")
     for label, job in JOBS.items():
         plist_path = AGENTS_DIR / "{}.plist".format(label)
         launchctl("bootout", "{}/{}".format(domain, label))
@@ -98,8 +100,8 @@ def install_jobs(remove):
             "WorkingDirectory": str(hublib.RUNS_DIR),
             "StandardOutPath": log,
             "StandardErrorPath": log,
-            "LowPriorityIO": True,
-            "ProcessType": "Background",
+            "LowPriorityIO": job.get("process_type", "Background") == "Background",
+            "ProcessType": job.get("process_type", "Background"),
         }
         AGENTS_DIR.mkdir(parents=True, exist_ok=True)
         with plist_path.open("wb") as handle:
