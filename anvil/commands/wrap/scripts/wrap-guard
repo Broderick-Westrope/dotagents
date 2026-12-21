@@ -83,8 +83,32 @@ def segment_ok(words):
         if not rest:
             return False
         script = os.path.realpath(os.path.expanduser(rest[0]))
+        if os.environ.get("HUB_WRAP") == "nightly-dry" and os.path.basename(script) not in ("pr_states.py", "table_check.py"):
+            return False
         return rest[0].endswith("/mining-corrections/scripts/extract.py") or (os.path.dirname(script) == SCRIPTS and script.endswith(".py"))
     return False
+
+
+def drop_comment_lines(command):
+    """Drops shell comments: whole comment lines, and a ` #` tail when no quote is open before it."""
+    lines = []
+    for line in command.split("\n"):
+        for match in re.finditer(r"(^|[ \t])#", line):
+            if quotes_balanced(line[:match.start()]):
+                line = line[:match.start()]
+                break
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def quotes_balanced(text):
+    single = double = False
+    for char in text:
+        if char == "'" and not double:
+            single = not single
+        elif char == '"' and not single:
+            double = not double
+    return not single and not double
 
 
 def tokenize(command):
@@ -101,7 +125,7 @@ def tokenize(command):
 def check_bash(command):
     if "$(" in command or "`" in command:
         deny("command substitution (commit with `git commit -m '<message>'`)")
-    tokens = tokenize(command)
+    tokens = tokenize(drop_comment_lines(command))
     words = []
     skip = False
     for index, token in enumerate(tokens + [";"]):
@@ -125,18 +149,35 @@ def check_bash(command):
             words.append(token)
 
 
-NIGHTLY_BLOCKED = {"open", "osascript", "launchctl", "killall", "pkill", "shutdown", "reboot", "eval", "source", ".", "exec", "unset", "export"}
+NIGHTLY_BLOCKED = {"open", "osascript", "launchctl", "killall", "pkill", "shutdown", "reboot", "eval", "source", ".", "exec", "unset", "export", "crontab", "defaults"}
 SHELL_KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "case", "esac", "in", "!", "{", "}", "(", ")", "time"}
-WRAPPERS = {"env", "timeout", "gtimeout", "nohup", "command", "nice", "xargs", "caffeinate", "stdbuf", "sudo"}
-WRAPPER_VALUE_FLAGS = {"-s", "-k", "-u", "-n", "-C", "-S", "-P", "-I", "-L", "-o", "-e", "-i", "--signal", "--kill-after", "--unset", "--adjustment", "--chdir"}
+WRAPPER_VALUE_FLAGS = {
+    "env": {"-u", "--unset", "-C", "--chdir", "-P"},
+    "timeout": {"-s", "--signal", "-k", "--kill-after"},
+    "gtimeout": {"-s", "--signal", "-k", "--kill-after"},
+    "nice": {"-n", "--adjustment"},
+    "caffeinate": {"-t", "-w"},
+    "xargs": {"-I", "-L", "-n", "-P", "-s", "-E", "-d", "-a"},
+    "sudo": {"-u", "-g"},
+    "nohup": set(),
+    "command": set(),
+    "stdbuf": set(),
+}
 SHELLS = {"bash", "sh", "zsh", "dash", "fish"}
-READ_COMMANDS = {"cat", "rg", "grep", "head", "tail", "ls", "wc", "diff", "less", "file", "stat", "git", "view", "bat", "sed"}
+INTERPRETERS = {"python", "python3", "node", "perl", "ruby"}
+READ_COMMANDS = {"cat", "rg", "grep", "head", "tail", "ls", "wc", "diff", "less", "file", "stat", "git", "view", "bat"}
+WRITE_ALL = {"tee", "touch", "mkdir", "rm", "rmdir", "truncate", "unlink"}
+WRITE_AFTER_FIRST = {"chmod", "chown", "chgrp"}
+WRITE_LAST = {"cp", "mv", "ln", "install", "rsync", "ditto"}
 WORK_OWNER = "eucalyptusvc"
 OWN_OWNER = "Broderick-Westrope"
 GH_READ_NIGHTLY = {"view", "list", "diff", "checks", "status", "watch"}
 GH_OWN_WRITES = {("pr", "create"), ("pr", "merge"), ("pr", "edit"), ("pr", "ready"), ("pr", "close"), ("pr", "reopen"), ("pr", "checkout"), ("run", "rerun"), ("run", "cancel")}
 GH_READ_GROUPS = {"pr", "run", "issue", "repo", "workflow", "release", "search", "label", "cache"}
+GH_PASSED = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 GIT_GLOBAL_VALUE_FLAGS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+GIT_DISCARDS = {"reset": ("--hard", "--merge", "--keep"), "clean": None, "checkout": ("--", ".", "-f", "--force"), "restore": None, "stash": ("drop", "clear"), "switch": ("-f", "--force", "--discard-changes")}
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)(\w+)\1")
 
 
 def git_out(directory, *args):
@@ -152,6 +193,35 @@ def owner_of(url):
     return url or "unknown"
 
 
+def resolve(word, directory):
+    return os.path.realpath(os.path.join(directory, os.path.expandvars(os.path.expanduser(word))))
+
+
+def wtp_root():
+    return os.path.realpath(os.path.expanduser("~/Library/Application Support/wtp"))
+
+
+def nightly_procedure():
+    return os.path.realpath(os.path.expanduser(os.environ.get("NIGHTLY_PROCEDURE", "~/dev/topics/tooling/nightly.md")))
+
+
+def nightly_writable(path, directory=""):
+    """True when the nightly run may write `path`: under ~/dev, the wtp worktrees or /tmp, and not the hub's procedures or the run's own guardrails."""
+    if not path or path.startswith("&") or path == "/dev/null":
+        return True
+    if "$" in path and os.path.expandvars(path) == path:
+        return False
+    path = resolve(path, directory or os.getcwd())
+    home = os.path.realpath(os.path.expanduser("~"))
+    if "/commands/wrap/scripts/" in path + "/" or path == nightly_procedure():
+        return False
+    hub = os.path.join(home, "dev", "topics", "hub")
+    if path.startswith(hub + os.sep) and not path.startswith(os.path.join(hub, "state") + os.sep):
+        return False
+    roots = [os.path.join(home, "dev"), wtp_root(), os.path.realpath("/tmp")]
+    return any(path.startswith(root + os.sep) for root in roots)
+
+
 def unwrap(words):
     """Drops variable assignments and wrapper commands (env, timeout, nohup...) so the real command is checked."""
     while words:
@@ -159,24 +229,64 @@ def unwrap(words):
             if re.match(r"^(GH_|GITHUB_TOKEN|GIT_DIR|GIT_WORK_TREE|PATH=)", words[0]):
                 deny("setting {} (the run's GitHub account and paths are fixed)".format(words[0].split("=")[0]))
             words = words[1:]
-        elif os.path.basename(words[0]) in WRAPPERS:
-            words = words[1:]
-            while words and (words[0].startswith("-") or re.match(r"^\w+=", words[0]) or re.match(r"^\d+(\.\d+)?[smhd]?$", words[0])):
-                if re.match(r"^(GH_|GITHUB_TOKEN)", words[0]):
-                    deny("setting {} (the run's GitHub account is fixed)".format(words[0].split("=")[0]))
-                words = words[2:] if words[0] in WRAPPER_VALUE_FLAGS else words[1:]
-        else:
+            continue
+        name = os.path.basename(words[0])
+        if name not in WRAPPER_VALUE_FLAGS:
             return words
+        if name == "env" and any(w in ("-S", "--split-string") or w.startswith("-S") for w in words[1:3]):
+            deny("`env -S` (the guard can't see the command it splits)")
+        words = words[1:]
+        while words and (words[0].startswith("-") or re.match(r"^\w+=", words[0]) or (name in ("timeout", "gtimeout") and re.match(r"^\d+(\.\d+)?[smhd]?$", words[0]))):
+            if re.match(r"^(GH_|GITHUB_TOKEN)", words[0]):
+                deny("setting {} (the run's GitHub account is fixed)".format(words[0].split("=")[0]))
+            words = words[2:] if words[0] in WRAPPER_VALUE_FLAGS[name] else words[1:]
     return words
 
 
-def self_reference(words):
-    procedure = os.path.normpath(hublib_procedure())
-    return any("/commands/wrap/scripts/" in w or os.path.normpath(os.path.expanduser(w)) == procedure or w.endswith("tooling/nightly.md") for w in words)
+def write_targets(head, rest):
+    """The paths a file-writing command writes, or [] when it writes none."""
+    args = [w for w in rest if not w.startswith("-")]
+    if head in WRITE_ALL:
+        return args
+    if head in WRITE_AFTER_FIRST:
+        return args[1:]
+    if head in WRITE_LAST:
+        return args[-1:]
+    if head in ("sed", "gsed", "perl") and any(w.startswith("-i") or w == "--in-place" for w in rest):
+        return args[1:]
+    if head == "dd":
+        return [w[3:] for w in rest if w.startswith("of=")]
+    return []
 
 
-def hublib_procedure():
-    return os.path.expanduser(os.environ.get("NIGHTLY_PROCEDURE", "~/dev/topics/tooling/nightly.md"))
+def check_git(rest, directory):
+    while rest and rest[0].startswith("-"):
+        if rest[0] == "-C" and len(rest) > 1:
+            directory = resolve(rest[1], directory)
+        rest = rest[2:] if rest[0] in GIT_GLOBAL_VALUE_FLAGS else rest[1:]
+    if not rest:
+        return None
+    sub, args = rest[0], rest[1:]
+    if sub == "push":
+        return check_git_push(args, directory)
+    if sub == "remote" and args[:1] and args[0] in ("add", "set-url", "rename", "remove", "rm"):
+        return "changing git remotes"
+    if sub == "branch" and any(w in ("-D", "--force") or (w.startswith("-") and not w.startswith("--") and ("D" in w or "f" in w)) for w in args):
+        return "force-deleting or moving a branch (leave unmerged branches for Brodie)"
+    if sub == "worktree" and args[:1] == ["remove"] and any(w in ("-f", "--force") for w in args):
+        return "force-removing a worktree"
+    if sub in ("reflog", "gc", "prune", "filter-branch", "update-ref"):
+        return "`git {}`, which can lose history".format(sub)
+    if sub in GIT_DISCARDS:
+        markers = GIT_DISCARDS[sub]
+        discards = markers is None or any(w in markers for w in args)
+        if sub == "restore" and "--staged" in args and "--worktree" not in args:
+            discards = False
+        if sub == "clean" and not any(w.startswith("-") and "f" in w for w in args):
+            discards = False
+        if discards and git_out(directory, "status", "--porcelain"):
+            return "`git {}` in a tree with uncommitted changes (commit or stash them first)".format(sub)
+    return None
 
 
 def check_git_push(args, directory):
@@ -185,9 +295,11 @@ def check_git_push(args, directory):
     for flag in flags:
         if flag in ("--force", "--mirror", "--all", "--delete", "--prune") or (not flag.startswith("--") and re.search(r"[fd]", flag[1:])):
             return "a force, mirror or delete push (use --force-with-lease on your own branch)"
-    if any(w.startswith("+") or w in ("main", "master") or re.search(r"(^|:)(refs/heads/)?(main|master)$", w) for w in positional[1:]):
-        return "pushing to main (merge through a green, reviewed PR)"
     refspecs = positional[1:]
+    if any(w.startswith((":", "+")) for w in refspecs):
+        return "a force or delete refspec"
+    if any(re.search(r"(^|:)(refs/heads/)?(main|master)$", w) for w in refspecs):
+        return "pushing to main (merge through a green, reviewed PR)"
     if (not refspecs or any(w == "HEAD" or w.startswith("HEAD:") for w in refspecs)) and git_out(directory, "symbolic-ref", "--short", "HEAD") in ("main", "master", ""):
         return "pushing from main or a detached HEAD (push a named feature branch)"
     remote = positional[0] if positional else "origin"
@@ -195,6 +307,19 @@ def check_git_push(args, directory):
     if owner_of(url) != OWN_OWNER:
         return "pushing to {} ({}), not one of {}'s repos".format(remote, url or "no such remote", OWN_OWNER)
     return None
+
+
+def checks_passed(target, repo):
+    """True when every check on the PR has completed and passed. A PR with no checks passes."""
+    command = ["gh", "pr", "view", target, "--json", "statusCheckRollup"] + (["-R", repo] if repo else [])
+    result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=12)
+    if result.returncode != 0:
+        return False
+    for check in json.loads(result.stdout).get("statusCheckRollup") or []:
+        conclusion = check.get("conclusion") or check.get("state") or ""
+        if conclusion.upper() not in GH_PASSED:
+            return False
+    return True
 
 
 def check_gh(rest, directory):
@@ -222,15 +347,22 @@ def check_gh(rest, directory):
     if kept[0] == "auth":
         return None if kept[1:2] == ["status"] else "`gh auth` changes"
     pair = tuple(kept[:2])
-    if pair == ("pr", "merge") and any(w == "--admin" or w.startswith("--admin=") for w in kept):
-        return "`gh pr merge --admin` (never bypass branch protection)"
+    if pair == ("pr", "merge"):
+        if any(w == "--admin" or w.startswith("--admin=") for w in kept):
+            return "`gh pr merge --admin` (never bypass branch protection)"
+        if any(w == "--auto" or w.startswith("--auto=") for w in kept):
+            return "`gh pr merge --auto` (merge once it's green, not before)"
     if pair in GH_OWN_WRITES:
         targets = [w for w in kept if "github.com/" in w]
-        owners = {owner_of(w) for w in targets} | ({owner_of("/" + repo)} if repo else set())
+        owners = {owner_of(w) for w in targets} | ({owner_of("/" + repo + "/")} if repo else set())
         if not owners:
             owners = {owner_of(git_out(directory, "remote", "get-url", "origin"))}
         if owners != {OWN_OWNER}:
             return "`gh {}` outside {}'s own repos".format(" ".join(pair), OWN_OWNER)
+        if pair == ("pr", "merge"):
+            numbers = [w for w in kept[2:] if not w.startswith("-")]
+            if not numbers or not checks_passed(numbers[0], repo):
+                return "merging a PR whose checks haven't all passed (name the PR, and wait for CI)"
         return None
     if kept[0] in GH_READ_GROUPS and len(kept) > 1 and kept[1] in GH_READ_NIGHTLY:
         return None
@@ -251,94 +383,110 @@ def nightly_segment(words, directory):
         flag = next(i for i, w in enumerate(rest) if re.match(r"^-\w*c\w*$", w))
         check_nightly_bash(rest[flag + 1] if flag + 1 < len(rest) else "", directory)
         return None
-    if head in ("python", "python3", "node", "perl", "ruby") and any(w in ("-c", "-e") for w in rest):
-        if any(re.search(r"subprocess|os\.system|child_process|exec", w) for w in rest):
+    if head in INTERPRETERS and any(w in ("-c", "-e") for w in rest):
+        if any(re.search(r"subprocess|os\.system|os\.exec|child_process|exec\(|system\(", w) for w in rest):
             return "running commands from inline {} (the guard can't see them)".format(head)
-    if self_reference(words) and head not in READ_COMMANDS or (head == "sed" and self_reference(words) and any(w.startswith("-i") for w in rest)):
-        return "changing the run's own guardrails (the wrap scripts or the nightly procedure); leave it for a daytime lead"
+    targets = write_targets(head, rest)
+    for target in targets:
+        if not nightly_writable(target, directory):
+            return "`{}` writing {}: outside ~/dev, the wtp worktrees and /tmp, in the hub's procedures, or one of the run's own guardrails".format(head, target)
+    if head == "rm" and any(w.startswith("-") and ("r" in w or "R" in w) for w in rest):
+        for target in targets:
+            path = resolve(target, directory)
+            if os.path.isdir(os.path.join(path, ".git")) or path in (os.path.realpath(os.path.expanduser("~")), "/"):
+                return "removing a repository or home folder ({})".format(target)
+    if head not in READ_COMMANDS and not targets and any(nightly_procedure() == resolve(w, directory) or "/commands/wrap/scripts/" in resolve(w, directory) for w in rest if not w.startswith("-")) and head not in ("python", "python3"):
+        return "`{}` on the run's own guardrails (the wrap scripts or the nightly procedure); leave it for a daytime lead".format(head)
     if head == "task" and any("install-gui" in w for w in rest):
         return "`task install-gui` (Brodie installs the GUI himself)"
-    if head == "rm" and any(w.rstrip("/") in ("", "~", os.path.expanduser("~"), "$HOME") for w in rest if not w.startswith("-")):
-        return "removing a home or root folder"
-    if head == "find" and any(w in ("-exec", "-execdir", "-ok", "-okdir") for w in rest):
+    if head in ("wtp", "anvil") and any(w in ("--force", "-f", "--force-branch") for w in rest):
+        return "a forced worktree removal"
+    if head == "find" and any(w in ("-exec", "-execdir", "-ok", "-okdir", "-delete") for w in rest):
+        if "-delete" in rest:
+            return "`find -delete`"
         inner = rest[[i for i, w in enumerate(rest) if w in ("-exec", "-execdir", "-ok", "-okdir")][0] + 1:]
-        return nightly_segment([w for w in inner if w not in (";", "+", "{}")], directory)
+        return nightly_segment([w for w in inner if w not in (";", "+", "{}", "\\;")], directory)
     if head == "git":
-        while rest and rest[0].startswith("-"):
-            if rest[0] == "-C" and len(rest) > 1:
-                directory = os.path.join(directory, os.path.expanduser(rest[1]))
-            rest = rest[2:] if rest[0] in GIT_GLOBAL_VALUE_FLAGS else rest[1:]
-        if rest and rest[0] == "push":
-            return check_git_push(rest[1:], directory)
-        if rest and rest[0] == "remote" and len(rest) > 1 and rest[1] in ("add", "set-url", "rename"):
-            return "changing git remotes"
-        return None
+        return check_git(rest, directory)
     if head == "gh":
         return check_gh(rest, directory)
     return None
 
 
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n")
+def split_heredocs(command):
+    """Splits heredoc bodies out of a command: (the command without them, [(the line that opened one, its body)]).
 
-
-def strip_heredocs(command):
-    """Drops heredoc bodies, which are data such as commit messages, not commands."""
+    A body is data such as a commit message, unless its command is a shell or interpreter. A heredoc
+    without its terminator, or one opened inside a quote, is left in place."""
+    bodies = []
     position = 0
     while True:
         match = HEREDOC.search(command, position)
         if not match:
-            return command
-        end = re.compile(r"^\s*{}\s*$".format(re.escape(match.group(2))), re.M).search(command, match.end())
-        body_end = end.end() if end else len(command)
-        command = command[:match.end()] + command[body_end:]
-        position = match.end()
+            return command, bodies
+        line_start = command.rfind("\n", 0, match.start()) + 1
+        line_end = command.find("\n", match.end())
+        if line_end < 0 or not quotes_balanced(command[line_start:match.start()]):
+            position = match.end()
+            continue
+        end = re.compile(r"^\s*{}\s*$".format(re.escape(match.group(2))), re.M).search(command, line_end + 1)
+        if not end:
+            position = match.end()
+            continue
+        bodies.append((command[line_start:match.start()], command[line_end + 1:end.start()]))
+        command = command[:line_end] + command[end.end():]
+        position = line_end
+
+
+def check_heredoc_body(opener, body, directory):
+    words = unwrap(tokenize(opener.strip().lstrip("(").split("|")[-1]) or [""])
+    head = os.path.basename(words[0]) if words else ""
+    if head in SHELLS:
+        check_nightly_bash(body, directory)
+    elif head in INTERPRETERS and re.search(r"subprocess|os\.system|os\.exec|child_process|exec\(|system\(", body):
+        deny("running commands from a {} heredoc (the guard can't see them)".format(head))
 
 
 def check_nightly_bash(command, directory):
-    command = strip_heredocs(command)
+    command, bodies = split_heredocs(command)
+    for opener, body in bodies:
+        check_heredoc_body(opener, body, directory)
     if re.search(r"\$\((?!cat <<)|`", command):
         deny("command substitution (write the value out, or commit with `git commit -m` or `-F -` and a heredoc)")
-    tokens = tokenize(command)
+    tokens = tokenize(drop_comment_lines(command))
     words = []
+    skip = False
     for index, token in enumerate(tokens + [";"]):
+        if skip:
+            skip = False
+            continue
         if is_operator(token) or (token in SHELL_KEYWORDS and not words) or (token and set(token) <= set("();|&\n") and set(token) & set("()")):
             if words and words[0] == "cd" and len(words) > 1:
-                directory = os.path.join(directory, os.path.expanduser(words[1]))
+                directory = resolve(words[1], directory)
             reason = nightly_segment(words, directory)
             if reason:
                 deny(reason)
             words = []
         elif token and set(token) <= set("<>&|") and any(c in token for c in "<>"):
             target = tokens[index + 1] if index + 1 < len(tokens) else ""
-            if ">" in token and target not in ("1", "2", "&1", "&2", "/dev/null", "-") and not token.startswith("<"):
-                if not nightly_writable(target):
-                    deny("redirecting into {}: outside the nightly run's writable folders, or one of its own guardrails".format(target))
+            if words and words[-1] in ("0", "1", "2"):
+                words.pop()
+            if ">" in token and not token.startswith("<") and target not in ("1", "2", "&1", "&2", "-"):
+                if not nightly_writable(target, directory):
+                    deny("redirecting into {}: outside ~/dev, the wtp worktrees and /tmp, in the hub's procedures, or one of the run's own guardrails".format(target))
+            skip = True
         else:
             words.append(token)
 
 
-def nightly_writable(path):
-    if not path or path.startswith("&"):
-        return True
-    path = os.path.realpath(os.path.expanduser(path))
-    home = os.path.realpath(os.path.expanduser("~"))
-    if "/commands/wrap/scripts/" in path or path == os.path.realpath(hublib_procedure()):
-        return False
-    roots = [os.path.join(home, "dev"), os.path.join(home, "Library", "Application Support", "wtp"), os.path.realpath("/tmp")]
-    hub = os.path.join(home, "dev", "topics", "hub")
-    if path.startswith(hub + os.sep) and not path.startswith(os.path.join(hub, "state") + os.sep):
-        return False
-    return any(path.startswith(root + os.sep) for root in roots)
-
-
 def check_nightly(tool, tool_input):
     if tool == "bash":
-        directory = tool_input.get("working_dir") or os.getcwd()
-        check_nightly_bash(os.environ.get("ANVIL_TOOL_INPUT_COMMAND") or tool_input.get("command", ""), os.path.expanduser(directory))
+        directory = os.path.expanduser(tool_input.get("working_dir") or os.getcwd())
+        check_nightly_bash(os.environ.get("ANVIL_TOOL_INPUT_COMMAND") or tool_input.get("command", ""), directory)
     elif tool in ("edit", "multiedit", "write", "download"):
         path = os.environ.get("ANVIL_TOOL_INPUT_FILE_PATH") or tool_input.get("file_path", "")
         if not nightly_writable(path):
-            deny("writing {}: outside ~/dev and the wtp worktrees and /tmp, in the hub's procedures, or one of the run's own guardrails (the wrap scripts, the nightly procedure)".format(path))
+            deny("writing {}: outside ~/dev, the wtp worktrees and /tmp, in the hub's procedures, or one of the run's own guardrails (the wrap scripts, the nightly procedure)".format(path))
     elif tool == "lsp_rename":
         deny("lsp_rename, whose files the guard can't check; use edit")
     elif tool.startswith("mcp_"):

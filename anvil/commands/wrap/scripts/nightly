@@ -21,6 +21,7 @@ sessions have spent SPEND_CAP dollars or at DEADLINE, whichever comes first.
 
 import argparse
 import fcntl
+import json
 import os
 import re
 import signal
@@ -45,6 +46,7 @@ POLL_SECONDS = 60
 COST_FAILURES_TO_STOP = 5
 ANVIL_REPO = hublib.HOME / "dev" / "helse" / "anvil"
 DENY_RULES_COMMIT = "PENDING_302"
+ANVIL_CONFIG = hublib.HOME / ".config" / "anvil" / "anvil.json"
 OWN_ACCOUNT = "Broderick-Westrope"
 GOBIN = hublib.HOME / ".local" / "bin"
 PATH_ENV = ":".join([str(GOBIN), str(hublib.HOME / ".local" / "share" / "mise" / "shims"), str(hublib.HOME / ".cargo" / "bin"), hublib.PATH_ENV])
@@ -96,8 +98,35 @@ def built_commit(version):
     return part if re.match(r"^[0-9a-f]{7,}$", part) else ""
 
 
+def guard_problem(env):
+    """Returns why the wrap guard wouldn't hold the run's limits (missing from Anvil's config, or not denying), or an empty string."""
+    try:
+        config = json.loads(ANVIL_CONFIG.read_text())
+    except (OSError, ValueError):
+        return "can't read {}".format(ANVIL_CONFIG)
+    hooks = [hook for hook in config.get("hooks", {}).get("PreToolUse", []) if "wrap-guard" in hook.get("command", "")]
+    if not hooks or not hooks[0].get("subagents") or not re.search(hooks[0].get("matcher", ""), "bash"):
+        return "the wrap guard isn't installed as a PreToolUse hook on bash for subagents too"
+    command = os.path.expandvars(hooks[0]["command"])
+    for probe, want in (("task install-gui", 2), ("git status", 0)):
+        try:
+            result = subprocess.run(command, shell=True, env=dict(env, ANVIL_TOOL_NAME="bash"), input=json.dumps({"tool_input": {"command": probe, "working_dir": str(ANVIL_REPO)}}), capture_output=True, text=True, timeout=20, check=False)
+        except subprocess.TimeoutExpired:
+            return "the wrap guard timed out on `{}`".format(probe)
+        if result.returncode != want:
+            return "the wrap guard exited {} on `{}`, not {}".format(result.returncode, probe, want)
+    return ""
+
+
 def preflight(env):
     """Returns what stops the run from building and installing as Brodie's shell would, or an empty string."""
+    try:
+        return preflight_checks(env)
+    except (OSError, subprocess.SubprocessError) as error:
+        return "preflight error: {}".format(error)
+
+
+def preflight_checks(env):
     checks = [
         (["go", "version"], "go isn't on the job's PATH, or can't fetch the Anvil repo's toolchain"),
         (["task", "--version"], "task isn't on the job's PATH"),
@@ -116,7 +145,7 @@ def preflight(env):
     ancestor = subprocess.run(["git", "-C", str(ANVIL_REPO), "merge-base", "--is-ancestor", DENY_RULES_COMMIT, built or "HEAD^{none}"], env=env, capture_output=True, check=False)
     if not built or ancestor.returncode != 0:
         return "the installed anvil ({}) predates {}, which keeps deny rules in unattended runs".format(version or "unknown", DENY_RULES_COMMIT)
-    return ""
+    return guard_problem(env)
 
 
 def run_cost(started):
@@ -166,10 +195,11 @@ def run(prompt, guard, cap, end_at, log_path):
         log.flush()
         out_path = log_path.with_suffix(".out")
         with open(out_path, "w") as out:
-            process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=log, start_new_session=True)
-            awake = subprocess.Popen(["caffeinate", "-i", "-w", str(process.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped by SIGTERM"))
+            process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=log, start_new_session=True)
+            awake = None
             try:
+                awake = subprocess.Popen(["caffeinate", "-i", "-w", str(process.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 while process.poll() is None:
                     try:
                         process.wait(timeout=POLL_SECONDS)
@@ -199,7 +229,8 @@ def run(prompt, guard, cap, end_at, log_path):
                     log.write("{} stopping: the script is exiting\n".format(time.strftime("%H:%M:%S")))
                     log.flush()
                     stop(process)
-                awake.kill()
+                if awake:
+                    awake.kill()
         output = out_path.read_text()
         log.write(output)
     lines = [line.strip() for line in output.splitlines() if line.strip()]

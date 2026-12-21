@@ -16,7 +16,7 @@ subprocess.run(["git", "-C", OWN_REPO, "remote", "add", "origin", "git@github.co
 ALLOW, DENY = 0, 2
 
 
-def run_guard(mode, tool, tool_input):
+def run_guard(mode, tool, tool_input, stderr=None):
     env = dict(os.environ, ANVIL_TOOL_NAME=tool)
     env.pop("ANVIL_TOOL_INPUT_COMMAND", None)
     env.pop("ANVIL_TOOL_INPUT_FILE_PATH", None)
@@ -25,14 +25,20 @@ def run_guard(mode, tool, tool_input):
     else:
         env.pop("HUB_WRAP", None)
     result = subprocess.run(["python3", GUARD], input=json.dumps({"tool_input": tool_input}), env=env, capture_output=True, text=True, check=False)
+    if stderr is not None:
+        stderr.append(result.stderr)
     return result.returncode
 
 
 class GuardCase(unittest.TestCase):
     def check(self, mode, cases, directory=OWN_REPO):
-        for command, want in cases:
+        for case in cases:
+            command, want = case[0], case[1]
             with self.subTest(mode=mode, command=command):
-                self.assertEqual(run_guard(mode, "bash", {"command": command, "working_dir": directory}), want)
+                errors = []
+                self.assertEqual(run_guard(mode, "bash", {"command": command, "working_dir": directory}, errors), want, errors)
+                if len(case) > 2:
+                    self.assertIn(case[2], errors[0])
 
 
 class NightlyBash(GuardCase):
@@ -43,7 +49,6 @@ class NightlyBash(GuardCase):
             ("git status &&\ngit log -1", ALLOW),
             ("git push -u origin feat/x", ALLOW),
             ("git push --force-with-lease origin feat/x", ALLOW),
-            ("gh pr merge 300 --squash --delete-branch", ALLOW),
             ("gh pr view 12 --json state", ALLOW),
             ("gh run rerun 123 --failed", ALLOW),
             ("gh api repos/Broderick-Westrope/anvil/pulls/1", ALLOW),
@@ -82,6 +87,8 @@ class NightlyBash(GuardCase):
             ("gh pr merge https://github.com/eucalyptusvc/x/pull/3 --squash", DENY),
             ("GH_ACCOUNT=brodie-euc gh pr view 1", DENY),
             ("gh pr comment 5 -b hi", DENY),
+            ("gh pr merge 300 --squash --delete-branch", DENY, "checks"),
+            ("echo \" #\" ; gh pr merge 5 --admin", DENY, "--admin"),
             ("gh workflow run deploy.yml", DENY),
             ("gh secret set X", DENY),
             ("gh browse", DENY),
@@ -92,7 +99,47 @@ class NightlyBash(GuardCase):
             ("echo x >| ~/dev/helse/claude-essentials/anvil/commands/wrap/scripts/wrap-guard", DENY),
             ("sed -i '' s/a/b/ ~/dev/helse/claude-essentials/anvil/commands/wrap/scripts/wrap-guard", DENY),
             ("tee ~/dev/topics/tooling/nightly.md", DENY),
-            ("rm -rf ~", DENY),
+            ("rm -rf ~", DENY, "writing ~"),
+            ("git push origin 2>&1", DENY, "from main"),
+            ("git push -u origin 2>&1 | tail -3", DENY, "from main"),
+            ("git push origin :feature", DENY, "delete refspec"),
+            ("git push origin +feat", DENY, "force"),
+            ("cat <<< x\ngit push origin main", DENY, "main"),
+            ("echo \"x << y\"\ngh pr merge 5 --admin", DENY, "--admin"),
+            ("bash <<'EOF'\ntask install-gui\nEOF", DENY, "install-gui"),
+            ("env -i gh pr merge 5 --admin", DENY, "--admin"),
+            ("caffeinate -i task install-gui", DENY, "install-gui"),
+            ("gh pr merge 5 --auto --squash", DENY, "--auto"),
+            ("cd " + os.path.join(HOME, "dev/helse/claude-essentials/anvil/commands/wrap/scripts") + " && echo x > wrap-guard", DENY, "guardrails"),
+            ("cd ~/dev/topics/tooling && sed -i '' s/a/b/ nightly.md", DENY, "guardrails"),
+            ("cd ~/dev/topics/tooling && cp /tmp/x nightly.md", DENY, "guardrails"),
+            ("cd ~/.config/anvil && echo x > anvil.json", DENY, "anvil.json"),
+            ("echo x > $HOME/.config/anvil/anvil.json", DENY, "anvil.json"),
+            ("tee ~/Library/LaunchAgents/x.plist", DENY, "LaunchAgents"),
+            ("cp open.md /Users/Shared/open.md", DENY, "Shared"),
+            ("rm -rf ~/dev/topics/tooling", DENY, "repository"),
+            ("git branch -D feat/old", DENY, "branch"),
+            ("git reflog expire --all", DENY, "history"),
+            ("wtp remove --force-branch feat/x", DENY, "forced"),
+        ])
+
+    def test_discards_need_a_clean_tree(self):
+        self.check("nightly", [("git reset --hard origin/main", ALLOW), ("git clean -fd", ALLOW)])
+        dirty = os.path.join(OWN_REPO, "dirty.txt")
+        with open(dirty, "w") as handle:
+            handle.write("x")
+        try:
+            self.check("nightly", [("git reset --hard", DENY, "uncommitted"), ("git clean -fd", DENY, "uncommitted"), ("git checkout -- .", DENY, "uncommitted"), ("git status", ALLOW)])
+        finally:
+            os.remove(dirty)
+
+    def test_agent_shapes_still_work(self):
+        self.check("nightly", [
+            ("cd " + OWN_REPO + " && git push -u origin feat/x 2>&1 | tail -20", ALLOW),
+            ("# run the tests\ngo test ./... # it's quick", ALLOW),
+            ("git commit -m \"$(cat <<'EOF'\nFix it\n\nIt's done.\nEOF\n)\"", ALLOW),
+            ("mkdir -p /tmp/x && cp a.txt /tmp/x/", ALLOW),
+            ("go build -o /dev/null ./... > /tmp/build.log 2>&1", ALLOW),
         ])
 
     def test_files(self):
@@ -115,7 +162,7 @@ class NightlyBash(GuardCase):
 
 class NightlyDry(GuardCase):
     def test_reads_only(self):
-        self.check("nightly-dry", [("git log -3", ALLOW), ("git commit -m x", DENY), ("git add open.md", DENY)])
+        self.check("nightly-dry", [("git log -3", ALLOW), ("git commit -m x", DENY), ("git add open.md", DENY), ("python3 '" + os.path.join(os.path.dirname(GUARD), "new_topic.py") + "' x", DENY), ("python3 '" + os.path.join(os.path.dirname(GUARD), "table_check.py") + "' open.md", ALLOW)])
         self.assertEqual(run_guard("nightly-dry", "edit", {"file_path": os.path.join(HOME, "dev/topics/tooling/open.md")}), DENY)
 
 
@@ -127,6 +174,7 @@ class WrapAndHealth(GuardCase):
             ("git commit \\\n -m 'x'", ALLOW),
             ("git status\nrm -rf /tmp/x", DENY),
             ("rg foo # c\nrm -rf /tmp/x", DENY),
+            ("# note\ngit status", ALLOW),
             ("git push", DENY),
         ])
 
