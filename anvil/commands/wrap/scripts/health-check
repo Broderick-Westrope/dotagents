@@ -10,10 +10,9 @@ commit and its newest ok row in state/health.tsv (a check with nothing to
 change commits nothing).
 
 Its commits need signing, so it first makes a signed probe commit. If that
-fails it changes nothing and exits; /today runs it instead. Until 22 Dec 2026
-every night's probe failed because launchd doesn't read ~/.zshrc, where
-GIT_CONFIG_GLOBAL (and the signing config it names) was set, not because the
-signing agent was locked; `install` now passes it to the jobs.
+fails it changes nothing and exits; /today runs it instead. launchd doesn't
+read shell profiles, so `install` passes GIT_CONFIG_GLOBAL to the job; without
+it git also reads ~/.gitconfig, whose 1Password signer can't sign unattended.
 
   health-check                run it
   health-check --dry-run      list due topics, run nothing
@@ -22,7 +21,6 @@ signing agent was locked; `install` now passes it to the jobs.
 
 import argparse
 import fcntl
-import os
 import subprocess
 import sys
 import time
@@ -32,8 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hublib  # noqa: E402
 
 HEALTH_LEDGER = hublib.STATE / "health.tsv"
-NIGHTLY_LOCK = hublib.STATE / "nightly.lock"
-NIGHTLY_TOPIC = Path(os.path.expanduser(os.environ.get("NIGHTLY_PROCEDURE", "~/dev/topics/tooling/nightly.md"))).parent
+NIGHTLY_TOPIC = hublib.NIGHTLY_PROCEDURE.parent
 LOCK = hublib.STATE / "health-check.lock"
 MIN_INTERVAL = 20 * 3600
 FIRST_LOOK_BACK = 14 * 86400
@@ -43,19 +40,6 @@ HEALTH_PROMPT = (
     "Today is {today}. Follow the procedure in {procedure} for that folder. Its helper scripts are in {scripts}. "
     "End with the procedure's report line."
 )
-
-
-def nightly_running():
-    """True while the nightly tooling run holds its lock, so its topic isn't edited by two runs at once."""
-    if not NIGHTLY_LOCK.exists():
-        return False
-    with NIGHTLY_LOCK.open("a") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-        fcntl.flock(handle, fcntl.LOCK_UN)
-    return False
 
 
 def git(topic, *args):
@@ -133,13 +117,13 @@ def main():
     log_path = hublib.LOGS / "health-{}.log".format(time.strftime("%Y%m%d"))
     if not hublib.can_sign():
         with log_path.open("a") as log:
-            log.write("{} can't sign commits (is GIT_CONFIG_GLOBAL set in the job, and the signing agent unlocked?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
+            log.write("{} can't sign commits (does the job have GIT_CONFIG_GLOBAL?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
         print("can't sign commits; nothing checked")
         return 0
 
     reports, failed = [], 0
     for path, _ in chosen:
-        if nightly_running() and path == NIGHTLY_TOPIC:
+        if path == NIGHTLY_TOPIC and hublib.nightly_running():
             print("{}: skipped, the nightly run is working in it".format(path.name))
             continue
         head_before = git(path, "rev-parse", "HEAD")

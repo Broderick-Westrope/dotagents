@@ -5,6 +5,7 @@ and reports/. Set WRAP_HUB to move it and WRAP_WRITABLE (colon-separated) to
 change where unattended runs may edit.
 """
 
+import fcntl
 import json
 import os
 import sqlite3
@@ -24,6 +25,8 @@ LEDGER = STATE / "ledger.tsv"
 ANVIL_DB = HOME / ".local" / "share" / "anvil" / "anvil.db"
 WRAP_PROCEDURE = HUB / "wrap.md"
 HEALTH_PROCEDURE = HUB / "health-check.md"
+NIGHTLY_PROCEDURE = Path(os.path.expanduser(os.environ.get("NIGHTLY_PROCEDURE", "~/dev/topics/tooling/nightly.md")))
+NIGHTLY_LOCK = STATE / "nightly.lock"
 REPORT_PREFIXES = ("Recorded ", "Nothing to record", "Weekly review:", "Checked ", "Nothing to maintain")
 
 PATH_ENV = ":".join([
@@ -35,6 +38,19 @@ PATH_ENV = ":".join([
     "/usr/sbin",
     "/sbin",
 ])
+
+
+def nightly_running():
+    """True while a nightly tooling run holds its lock."""
+    if not NIGHTLY_LOCK.exists():
+        return False
+    with NIGHTLY_LOCK.open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    return False
 
 
 def ensure_dirs():
@@ -158,7 +174,7 @@ def wrap_status(code, report, heads_before):
 
 
 def can_sign():
-    """Make a signed commit in a scratch repo; it fails when the signing agent is locked or git can't find the signing config."""
+    """Make a signed commit in a scratch repo. It fails when the signing agent can't sign unattended, such as 1Password's op-ssh-sign, which ~/.gitconfig names and GIT_CONFIG_GLOBAL bypasses."""
     env = dict(os.environ, PATH=PATH_ENV)
     with tempfile.TemporaryDirectory() as scratch:
         try:

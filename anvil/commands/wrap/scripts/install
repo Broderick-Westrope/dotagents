@@ -82,9 +82,12 @@ def install_jobs(remove):
     if git_config:
         environment["GIT_CONFIG_GLOBAL"] = git_config
     else:
-        messages.append("warning: GIT_CONFIG_GLOBAL isn't set in this shell, so the jobs read ~/.gitconfig; if your signing config lives elsewhere, every job's signing probe will fail")
+        messages.append("warning: GIT_CONFIG_GLOBAL isn't set in this shell, so the jobs read ~/.gitconfig; if its signer can't sign unattended, every job's signing probe will fail")
     for label, job in JOBS.items():
         plist_path = AGENTS_DIR / "{}.plist".format(label)
+        if job["script"] == "nightly" and hublib.nightly_running():
+            messages.append("left {} loaded: a nightly run is going; rerun install after it".format(label))
+            continue
         launchctl("bootout", "{}/{}".format(domain, label))
         if remove:
             if plist_path.exists():
