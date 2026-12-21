@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Install what /wrap needs beyond the command itself: the wrap guard hook and the launchd jobs (weekly review, nightly health checks).
+"""Install what /wrap needs beyond the command itself: the wrap guard hook and the launchd jobs (weekly review, nightly health checks, nightly tooling run).
 
 Run it from the plugin checkout Anvil loads, since the hook and the jobs point at
-this script's own directory. Idempotent. It also removes the pre-plugin setup
+this script's own directory, and from a shell that has GIT_CONFIG_GLOBAL set if
+your signing config lives there: launchd doesn't read shell profiles, so the
+jobs get it only from here. Idempotent. It also removes the pre-plugin setup
 (a ~/.config/anvil/commands symlink into the hub, and older wrap-guard hooks).
 `install --uninstall` removes the hook and the jobs.
 """
@@ -24,11 +26,13 @@ OLD_COMMANDS_LINK = hublib.HOME / ".config" / "anvil" / "commands"
 GUARD = hublib.SCRIPTS / "wrap-guard"
 GUARD_COMMAND = '"{}"'.format(GUARD)
 GUARD_MATCHER = "^(bash|edit|multiedit|write|download|lsp_rename|task|call_mcp_tool|mcp_.*)$"
+GUARD_TIMEOUT = 20
 AGENTS_DIR = hublib.HOME / "Library" / "LaunchAgents"
 
 JOBS = {
     "dev.brodie.hub.weekly": {"script": "weekly", "calendar": {"Weekday": 1, "Hour": 4, "Minute": 0}},
     "dev.brodie.hub.health": {"script": "health-check", "calendar": {"Hour": 1, "Minute": 0}},
+    "dev.brodie.hub.nightly": {"script": "nightly", "calendar": {"Hour": 23, "Minute": 0}, "process_type": "Standard"},
 }
 
 
@@ -55,7 +59,7 @@ def edit_hooks(config, remove):
     hooks = config.setdefault("hooks", {}).setdefault("PreToolUse", [])
     kept = [hook for hook in hooks if "wrap-guard" not in hook.get("command", "")]
     if not remove:
-        kept.append({"matcher": GUARD_MATCHER, "command": GUARD_COMMAND, "timeout": 5, "subagents": True})
+        kept.append({"matcher": GUARD_MATCHER, "command": GUARD_COMMAND, "timeout": GUARD_TIMEOUT, "subagents": True})
     if kept == hooks:
         return "guard hook already {}".format("absent" if remove else "installed")
     config["hooks"]["PreToolUse"] = kept
@@ -73,10 +77,18 @@ def launchctl(*args):
 
 def install_jobs(remove):
     domain = "gui/{}".format(os.getuid())
-    environment = {"PATH": hublib.PATH_ENV, "HOME": str(hublib.HOME), "WRAP_HUB": str(hublib.HUB), "WRAP_WRITABLE": hublib.WRITABLE}
     messages = []
+    environment = {"PATH": hublib.PATH_ENV, "HOME": str(hublib.HOME), "WRAP_HUB": str(hublib.HUB), "WRAP_WRITABLE": hublib.WRITABLE}
+    git_config = os.environ.get("GIT_CONFIG_GLOBAL")
+    if git_config:
+        environment["GIT_CONFIG_GLOBAL"] = git_config
+    else:
+        messages.append("warning: GIT_CONFIG_GLOBAL isn't set in this shell, so the jobs read ~/.gitconfig; if its signer can't sign unattended, every job's signing probe will fail")
     for label, job in JOBS.items():
         plist_path = AGENTS_DIR / "{}.plist".format(label)
+        if job["script"] == "nightly" and hublib.nightly_running():
+            messages.append("left {} loaded: a nightly run is going; rerun install after it".format(label))
+            continue
         launchctl("bootout", "{}/{}".format(domain, label))
         if remove:
             if plist_path.exists():
@@ -92,8 +104,8 @@ def install_jobs(remove):
             "WorkingDirectory": str(hublib.RUNS_DIR),
             "StandardOutPath": log,
             "StandardErrorPath": log,
-            "LowPriorityIO": True,
-            "ProcessType": "Background",
+            "LowPriorityIO": job.get("process_type", "Background") == "Background",
+            "ProcessType": job.get("process_type", "Background"),
         }
         AGENTS_DIR.mkdir(parents=True, exist_ok=True)
         with plist_path.open("wb") as handle:
@@ -115,7 +127,7 @@ def main():
             "Anvil doesn't use. Run install from the plugin checkout, or pass --force.".format(hublib.SCRIPTS)
         )
     hublib.ensure_dirs()
-    for script in ("wrap-launch", "detach", "sweep", "weekly", "health-check", "install", "wrap-guard", "pr_states.py", "table_check.py", "new_topic.py"):
+    for script in ("wrap-launch", "detach", "sweep", "weekly", "health-check", "nightly", "install", "wrap-guard", "pr_states.py", "table_check.py", "new_topic.py"):
         (hublib.SCRIPTS / script).chmod(0o755)
     if not remove:
         message = remove_old_commands_link()

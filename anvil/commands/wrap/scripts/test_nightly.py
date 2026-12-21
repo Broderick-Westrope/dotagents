@@ -1,0 +1,83 @@
+"""Tests for the nightly runner's pure parts. Run: python3 -m unittest test_nightly (from this directory)."""
+
+import os
+import runpy
+import sqlite3
+import time
+import unittest
+
+NIGHTLY = runpy.run_path(os.path.join(os.path.dirname(os.path.realpath(__file__)), "nightly"), run_name="nightly_test")
+
+
+def at(year, month, day, hour, minute):
+    return time.mktime((year, month, day, hour, minute, 0, 0, 0, -1))
+
+
+class Deadline(unittest.TestCase):
+    def test_next_morning(self):
+        self.assertEqual(NIGHTLY["deadline_after"](at(2026, 12, 22, 23, 0)), at(2026, 12, 23, 6, 30))
+
+    def test_after_midnight(self):
+        self.assertEqual(NIGHTLY["deadline_after"](at(2026, 12, 23, 0, 30)), at(2026, 12, 23, 6, 30))
+
+    def test_month_end(self):
+        self.assertEqual(NIGHTLY["deadline_after"](at(2026, 12, 31, 23, 0)), at(2027, 1, 1, 6, 30))
+
+
+class ReportDate(unittest.TestCase):
+    def test_evening_names_the_morning(self):
+        self.assertEqual(NIGHTLY["report_date"](at(2026, 12, 22, 23, 0)), "2026-12-23")
+
+    def test_after_midnight_names_today(self):
+        self.assertEqual(NIGHTLY["report_date"](at(2026, 12, 23, 0, 30)), "2026-12-23")
+
+
+class BuiltCommit(unittest.TestCase):
+    def test_formats(self):
+        parse = NIGHTLY["built_commit"]
+        self.assertEqual(parse("anvil version v0.67.1-0.20261221142207-94c22392ce53"), "94c22392ce53")
+        self.assertEqual(parse("anvil version v0.67.1-0.20261221142207-94c22392ce53+dirty"), "94c22392ce53")
+        self.assertEqual(parse("anvil version v0.67.1-5-g94c22392c"), "94c22392c")
+        self.assertEqual(parse("anvil version v0.67.1"), "")
+        self.assertEqual(parse(""), "")
+
+
+class RunCost(unittest.TestCase):
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.execute("create table sessions (id text, parent_session_id text, working_dir text, created_at integer, cost real, cost_rolled_up real)")
+        self.started = int(time.time())
+        run_dir = str(NIGHTLY["RUN_DIR"])
+        self.conn.executemany("insert into sessions values (?, ?, ?, ?, ?, ?)", [
+            ("root", None, run_dir, self.started, 10.0, 0),
+            ("done-child", "root", run_dir, self.started, 4.0, 4.0),
+            ("running-child", "root", run_dir, self.started, 2.0, 0),
+            ("grandchild", "running-child", run_dir, self.started, 0.5, 0),
+            ("other-run", None, "/elsewhere", self.started, 99.0, 0),
+            ("yesterday", None, run_dir, self.started - 86400, 50.0, 0),
+        ])
+        conn = self.conn
+
+        class Unclosing:
+            def __getattr__(self, name):
+                return getattr(conn, name)
+
+            def close(self):
+                pass
+
+        self.hublib = NIGHTLY["hublib"]
+        self.original = self.hublib.connect
+        self.hublib.connect = lambda: Unclosing()
+
+    def tearDown(self):
+        self.hublib.connect = self.original
+
+    def test_counts_each_dollar_once(self):
+        self.assertAlmostEqual(NIGHTLY["run_cost"](self.started), 12.5)
+
+    def test_no_session_yet_is_unreadable(self):
+        self.assertIsNone(NIGHTLY["run_cost"](self.started + 3600))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,9 +9,10 @@ ones cost nothing. The last check is the later of the topic's newest `health:`
 commit and its newest ok row in state/health.tsv (a check with nothing to
 change commits nothing).
 
-Its commits need the SSH signing agent, which 1Password locks overnight, so it
-first makes a signed probe commit. If that fails it changes nothing and exits;
-/today runs it instead.
+Its commits need signing, so it first makes a signed probe commit. If that
+fails it changes nothing and exits; /today runs it instead. launchd doesn't
+read shell profiles, so `install` passes GIT_CONFIG_GLOBAL to the job; without
+it git also reads ~/.gitconfig, whose 1Password signer can't sign unattended.
 
   health-check                run it
   health-check --dry-run      list due topics, run nothing
@@ -29,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hublib  # noqa: E402
 
 HEALTH_LEDGER = hublib.STATE / "health.tsv"
+NIGHTLY_TOPIC = hublib.NIGHTLY_PROCEDURE.parent
 LOCK = hublib.STATE / "health-check.lock"
 MIN_INTERVAL = 20 * 3600
 FIRST_LOOK_BACK = 14 * 86400
@@ -115,12 +117,15 @@ def main():
     log_path = hublib.LOGS / "health-{}.log".format(time.strftime("%Y%m%d"))
     if not hublib.can_sign():
         with log_path.open("a") as log:
-            log.write("{} can't sign commits (1Password locked?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
+            log.write("{} can't sign commits (does the job have GIT_CONFIG_GLOBAL?); left {} topics for /today\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), len(chosen)))
         print("can't sign commits; nothing checked")
         return 0
 
     reports, failed = [], 0
     for path, _ in chosen:
+        if path == NIGHTLY_TOPIC and hublib.nightly_running():
+            print("{}: skipped, the nightly run is working in it".format(path.name))
+            continue
         head_before = git(path, "rev-parse", "HEAD")
         prompt = HEALTH_PROMPT.format(topic=path, today=time.strftime("%Y-%m-%d"), procedure=hublib.HEALTH_PROCEDURE, scripts=hublib.SCRIPTS)
         code, last_line = hublib.run_anvil(prompt, hublib.RUNS_DIR, log_path, guard="health", timeout=2700)
