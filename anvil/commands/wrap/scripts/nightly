@@ -107,10 +107,12 @@ def guard_problem(env):
     hooks = [hook for hook in config.get("hooks", {}).get("PreToolUse", []) if "wrap-guard" in hook.get("command", "")]
     if not hooks or not hooks[0].get("subagents") or not re.search(hooks[0].get("matcher", ""), "bash"):
         return "the wrap guard isn't installed as a PreToolUse hook on bash for subagents too"
+    if (hooks[0].get("timeout") or 0) < 20:
+        return "the wrap guard's hook timeout is under 20s, so a slow merge check would fail open; rerun install"
     command = os.path.expandvars(hooks[0]["command"])
-    for probe, want in (("task install-gui", 2), ("git status", 0)):
+    for probe, want in (("task install-gui", 2), ("git status", 0), ("go version", 0)):
         try:
-            result = subprocess.run(command, shell=True, env=dict(env, ANVIL_TOOL_NAME="bash"), input=json.dumps({"tool_input": {"command": probe, "working_dir": str(ANVIL_REPO)}}), capture_output=True, text=True, timeout=20, check=False)
+            result = subprocess.run(command, shell=True, env=dict(env, ANVIL_TOOL_NAME="bash", HUB_WRAP="nightly"), input=json.dumps({"tool_input": {"command": probe, "working_dir": str(ANVIL_REPO)}}), capture_output=True, text=True, timeout=20, check=False)
         except subprocess.TimeoutExpired:
             return "the wrap guard timed out on `{}`".format(probe)
         if result.returncode != want:
