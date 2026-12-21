@@ -149,6 +149,7 @@ class NightlyBash(GuardCase):
             ("go build -o /dev/null ./... > /tmp/build.log 2>&1", ALLOW),
             ("path=\"$(git rev-parse --show-toplevel)\" && git -C \"$path\" status", ALLOW),
             ("git commit -m \"$(cat <<'EOF'\nUse `foo` and $(bar)\nEOF\n)\"", ALLOW),
+            ("git commit -m \"$(cat <<'EOF'\nUse `gh pr merge`, not `gh pr merge --auto`\nEOF\n)\"", ALLOW),
             ("git commit -m \"Fix\n\nCloses #12\n# heading\"", ALLOW),
             ("rg -n \"foo|bar\" . && cat > /tmp/x <<'EOF'\nhi\nEOF", ALLOW),
             ("sed -i '' 's/foo$/bar/' /tmp/main.go", ALLOW),
@@ -169,7 +170,16 @@ class NightlyBash(GuardCase):
             ("rm -rf '" + os.path.dirname(os.path.dirname(GUARD)) + "'", DENY, "guardrails"),
             ("cp /tmp/nightly.md ~/dev/topics/tooling/", DENY, "nightly.md"),
             ("sed -i '' 's/a/b/' ~/dev/topics/tooling/nightly.md", DENY, "guardrails"),
+            ("cat <<EOF\nIt's $(task install-gui)\nEOF", DENY, "install-gui"),
+            ("echo \"$(cat <<'EOF' && task install-gui\nmessage\nEOF\n)\"", DENY, "install-gui"),
+            ("gh -R Broderick-Westrope/a pr merge 12 && gh -R Broderick-Westrope/b pr merge 13", DENY, "one merge"),
+            ("cd \"$(wtp cd feat/x)\" && git checkout tracked.txt", DENY, "couldn't find"),
         ])
+
+    def test_folder_holding_a_repo(self):
+        parent = tempfile.mkdtemp()
+        os.makedirs(os.path.join(parent, "project", ".git"))
+        self.check("nightly", [("rm -rf " + parent, DENY, "repository"), ("mv " + parent + " /tmp/elsewhere", DENY, "repository"), ("rm -rf " + os.path.join(parent, "project", "x"), ALLOW)])
 
     def test_files(self):
         for path, want in [
@@ -198,6 +208,9 @@ class NightlyDry(GuardCase):
 
 
 class WrapAndHealth(GuardCase):
+    def test_posting_mcp_tools(self):
+        self.assertEqual(run_guard("wrap", "call_mcp_tool", {"server": "slack", "tool": "slack_add_list_comment"}), DENY)
+
     def test_unchanged_allowlist(self):
         self.check("health", [
             ("git status && git log -2", ALLOW),

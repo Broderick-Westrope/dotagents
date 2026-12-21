@@ -244,7 +244,14 @@ def protected_inside(path):
     guarded = [os.path.join(os.path.realpath(os.path.dirname(__file__)), ""), nightly_procedure(), os.path.join(home, "dev", "topics", "hub", "")]
     if any(g.startswith(path + os.sep) for g in guarded):
         return True
-    return os.path.exists(os.path.join(path, ".git"))
+    seen = 0
+    for root, folders, files in os.walk(path):
+        if ".git" in folders or ".git" in files:
+            return True
+        seen += len(folders) + len(files)
+        if root.count(os.sep) - path.count(os.sep) >= 3 or seen > 5000:
+            folders[:] = []
+    return False
 
 
 def unwrap(words):
@@ -331,8 +338,10 @@ def check_git(rest, directory):
             discards = False
         if sub == "clean" and not any(w.startswith("-") and "f" in w for w in args):
             discards = False
-        if discards and git_out(directory, "status", "--porcelain"):
-            return "`git {}` in a tree with uncommitted changes (commit or stash them first)".format(sub)
+        if discards:
+            status = subprocess.run(["git", "-C", directory, "status", "--porcelain"], capture_output=True, text=True, check=False, timeout=1.5)
+            if status.returncode != 0 or status.stdout.strip():
+                return "`git {}` in a tree with uncommitted changes, or one the guard couldn't find (commit or stash first, and name the folder outright)".format(sub)
     return None
 
 
@@ -464,7 +473,7 @@ def nightly_segment(words, directory):
     return None
 
 
-QUOTED_CAT_HEREDOC = re.compile(r"\$\(\s*cat\s+<<-?\s*(['\"])(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*\n?\s*\)", re.S)
+QUOTED_CAT_HEREDOC = re.compile(r"\$\(\s*cat\s+<<-?\s*(['\"])(\w+)\1[ \t]*\n.*?\n[ \t]*\2[ \t]*\n?\s*\)", re.S)
 
 
 def split_heredocs(command):
@@ -491,8 +500,10 @@ def split_heredocs(command):
         position = line_end
 
 
-def substitutions(command):
-    """Splits out command substitutions outside single quotes: (the command with each replaced by a word, [their inner commands])."""
+def substitutions(command, quotes=True):
+    """Splits out command substitutions outside single quotes: (the command with each replaced by a word, [their inner commands]).
+
+    Heredoc bodies have no quoting, so they pass quotes=False."""
     out, inner = [], []
     single = double = False
     index = 0
@@ -502,9 +513,9 @@ def substitutions(command):
             out.append(command[index:index + 2])
             index += 2
             continue
-        if char == "'" and not double:
+        if char == "'" and not double and quotes:
             single = not single
-        elif char == '"' and not single:
+        elif char == '"' and not single and quotes:
             double = not double
         elif not single and command.startswith("$(", index) and not command.startswith("$((", index):
             depth, cursor, quote = 1, index + 2, ""
@@ -551,14 +562,14 @@ def check_heredoc_body(opener, body, quoted, directory):
     if head in SHELLS:
         check_nightly_bash(body, directory)
     elif not quoted:
-        for inner in substitutions(body)[1]:
+        for inner in substitutions(body, quotes=False)[1]:
             check_nightly_bash(inner, directory)
 
 
 def check_nightly_bash(command, directory):
-    if len(re.findall(r"\bgh\s+pr\s+merge\b", command)) > 1:
-        deny("more than one merge in one command (merge one PR per call)")
     command = QUOTED_CAT_HEREDOC.sub("HEREDOC", command)
+    if len(re.findall(r"\bgh\b[^\n;&|]*?\bpr\s+merge\b", command)) > 1:
+        deny("more than one merge in one command (merge one PR per call)")
     command, bodies = split_heredocs(command)
     for opener, body, quoted in bodies:
         check_heredoc_body(opener, body, quoted, directory)
@@ -653,11 +664,12 @@ def main():
     elif tool in ("download", "lsp_rename"):
         deny(tool)
     elif tool.startswith("mcp_"):
-        if not (tool.startswith("mcp_Muninn_") or READISH.search(tool)):
+        if not tool.startswith("mcp_Muninn_") and (not READISH.search(tool) or WRITE_VERBS.search(tool.lower())):
             deny("MCP tool {}, which may write".format(tool))
     elif tool == "call_mcp_tool":
-        if not READISH.search(tool_input.get("tool", "")):
-            deny("MCP tool {}, which may write".format(tool_input.get("tool", "")))
+        name = tool_input.get("tool", "")
+        if not READISH.search(name) or WRITE_VERBS.search(name.lower()):
+            deny("MCP tool {}, which may write".format(name))
     elif tool == "task":
         if tool_input.get("subagent_type", "") not in ("explorer", "librarian", ""):
             deny("delegating to @{}".format(tool_input.get("subagent_type")))
