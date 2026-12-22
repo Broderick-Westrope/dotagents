@@ -42,6 +42,15 @@ class BuiltCommit(unittest.TestCase):
         self.assertEqual(parse(""), "")
 
 
+class SleptNote(unittest.TestCase):
+    def test_awake_says_nothing(self):
+        self.assertEqual(NIGHTLY["slept_note"](0.0, None), "")
+
+    def test_names_length_and_start(self):
+        note = NIGHTLY["slept_note"](6 * 3600 + 41 * 60 + 5, at(2026, 12, 22, 23, 33))
+        self.assertTrue(note.startswith("the Mac slept 6h41m of it, from 23:33"), note)
+
+
 class RunCost(unittest.TestCase):
     def setUp(self):
         self.conn = sqlite3.connect(":memory:")

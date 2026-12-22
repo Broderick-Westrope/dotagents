@@ -13,6 +13,12 @@ morning does nothing), only when commits can be signed and the toolchain and
 Anvil binary pass a preflight, one run at a time, and it stops the run once its
 sessions have spent SPEND_CAP dollars or at DEADLINE, whichever comes first.
 
+`caffeinate -i` keeps the Mac from idle sleep, but nothing an unentitled
+process can do stops sleep on lid close: a closed MacBook only gets dark-wake
+slices every ~15 minutes (22 Dec: the run slept from 23:33 and reached 06:30
+with no report). So the run needs the lid open or an external display; the
+script says so when it starts and logs every sleep it notices.
+
   nightly                run it (outside START_HOURS it logs and exits)
   nightly --dry-run      check everything, then run a short read-only session
                          under the `nightly-dry` guard with a $3 cap
@@ -43,6 +49,7 @@ SPEND_CAP = 150.0
 DRY_SPEND_CAP = 3.0
 DRY_TIMEOUT = 900
 POLL_SECONDS = 60
+SLEEP_GAP = 3 * POLL_SECONDS
 COST_FAILURES_TO_STOP = 5
 ANVIL_REPO = hublib.HOME / "dev" / "helse" / "anvil"
 DENY_RULES_COMMIT = "5d7cf62ad"
@@ -171,6 +178,13 @@ def run_cost(started):
         conn.close()
 
 
+def slept_note(slept, first_sleep):
+    """How long the Mac slept during the run, for the log and the stop note, or an empty string."""
+    if not slept:
+        return ""
+    return "the Mac slept {}h{:02d}m of it, from {} (lid closed? leave it open for the nightly run)".format(int(slept // 3600), int(slept % 3600 // 60), time.strftime("%H:%M", time.localtime(first_sleep)))
+
+
 def stop(process):
     """SIGINT first, which Anvil handles by cancelling its run and the commands it started; SIGKILL if it hasn't exited in two minutes."""
     for sig, wait in ((signal.SIGINT, 120), (signal.SIGKILL, 30)):
@@ -192,6 +206,7 @@ def run(prompt, guard, cap, end_at, log_path):
     started = time.time()
     stopped = ""
     spent, cost_failures = 0.0, 0
+    slept, first_sleep = 0.0, None
     with open(log_path, "a") as log:
         log.write("\n=== {} anvil run (guard {}, cap ${:.0f})\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), guard, cap))
         log.flush()
@@ -203,10 +218,16 @@ def run(prompt, guard, cap, end_at, log_path):
             try:
                 awake = subprocess.Popen(["caffeinate", "-i", "-w", str(process.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 while process.poll() is None:
+                    polled = time.time()
                     try:
                         process.wait(timeout=POLL_SECONDS)
                     except subprocess.TimeoutExpired:
                         pass
+                    gap = time.time() - polled
+                    if gap >= SLEEP_GAP:
+                        slept += gap - POLL_SECONDS
+                        first_sleep = first_sleep or polled
+                        log.write("{} the Mac was asleep for about {} minutes\n".format(time.strftime("%H:%M:%S"), int((gap - POLL_SECONDS) // 60)))
                     cost = run_cost(started)
                     if cost is None:
                         cost_failures += 1
@@ -222,6 +243,8 @@ def run(prompt, guard, cap, end_at, log_path):
                         stopped = "spend unreadable for {} minutes, so the cap couldn't be enforced".format(cost_failures * POLL_SECONDS // 60)
                     elif time.time() >= end_at:
                         stopped = "deadline {:02d}:{:02d} reached".format(*DEADLINE) if guard == "nightly" else "time limit reached"
+                    if stopped and slept:
+                        stopped += "; " + slept_note(slept, first_sleep)
                     if stopped:
                         log.write("{} stopping: {}\n".format(time.strftime("%H:%M:%S"), stopped))
                         log.flush()
@@ -303,6 +326,8 @@ def main():
         hublib.notify("Nightly run skipped", problem)
         return 1
 
+    if not args.dry_run:
+        hublib.notify("Nightly run started", "Leave the lid open until it finishes (by {:02d}:{:02d}); a closed lid sleeps the Mac.".format(*DEADLINE))
     code, last, spent, stopped = run(prompt, guard, cap, end_at, log_path)
     log("exit {}, spent ${:.2f}{}: {}".format(code, spent, ", " + stopped if stopped else "", last))
     if args.dry_run:
