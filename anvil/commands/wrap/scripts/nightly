@@ -15,9 +15,8 @@ sessions have spent SPEND_CAP dollars or at DEADLINE, whichever comes first.
 
 `caffeinate -i` keeps the Mac from idle sleep, but nothing an unentitled
 process can do stops sleep on lid close: a closed MacBook only gets dark-wake
-slices every ~15 minutes (22 Dec: the run slept from 23:33 and reached 06:30
-with no report). So the run needs the lid open or an external display; the
-script says so when it starts and logs every sleep it notices.
+slices every ~15 minutes. So the run needs the lid open or an external
+display; the script says so when it starts and logs every sleep it notices.
 
   nightly                run it (outside START_HOURS it logs and exits)
   nightly --dry-run      check everything, then run a short read-only session
@@ -178,11 +177,17 @@ def run_cost(started):
         conn.close()
 
 
+def slept_during(polled, now):
+    """Seconds the Mac slept across one poll that started at `polled`: the wall-clock time past the poll's wait, since the wait's monotonic timer stops while the Mac sleeps."""
+    gap = now - polled
+    return gap - POLL_SECONDS if gap >= SLEEP_GAP else 0.0
+
+
 def slept_note(slept, first_sleep):
     """How long the Mac slept during the run, for the log and the stop note, or an empty string."""
     if not slept:
         return ""
-    return "the Mac slept {}h{:02d}m of it, from {} (lid closed? leave it open for the nightly run)".format(int(slept // 3600), int(slept % 3600 // 60), time.strftime("%H:%M", time.localtime(first_sleep)))
+    return "the Mac slept {}h{:02d}m during the run, from {}".format(int(slept // 3600), int(slept % 3600 // 60), time.strftime("%H:%M", time.localtime(first_sleep)))
 
 
 def stop(process):
@@ -223,11 +228,11 @@ def run(prompt, guard, cap, end_at, log_path):
                         process.wait(timeout=POLL_SECONDS)
                     except subprocess.TimeoutExpired:
                         pass
-                    gap = time.time() - polled
-                    if gap >= SLEEP_GAP:
-                        slept += gap - POLL_SECONDS
+                    asleep = slept_during(polled, time.time())
+                    if asleep:
+                        slept += asleep
                         first_sleep = first_sleep or polled
-                        log.write("{} the Mac was asleep for about {} minutes\n".format(time.strftime("%H:%M:%S"), int((gap - POLL_SECONDS) // 60)))
+                        log.write("{} the Mac was asleep for about {} minutes\n".format(time.strftime("%H:%M:%S"), int(asleep // 60)))
                     cost = run_cost(started)
                     if cost is None:
                         cost_failures += 1
@@ -243,8 +248,6 @@ def run(prompt, guard, cap, end_at, log_path):
                         stopped = "spend unreadable for {} minutes, so the cap couldn't be enforced".format(cost_failures * POLL_SECONDS // 60)
                     elif time.time() >= end_at:
                         stopped = "deadline {:02d}:{:02d} reached".format(*DEADLINE) if guard == "nightly" else "time limit reached"
-                    if stopped and slept:
-                        stopped += "; " + slept_note(slept, first_sleep)
                     if stopped:
                         log.write("{} stopping: {}\n".format(time.strftime("%H:%M:%S"), stopped))
                         log.flush()
@@ -256,6 +259,8 @@ def run(prompt, guard, cap, end_at, log_path):
                     stop(process)
                 if awake:
                     awake.kill()
+        if stopped and slept:
+            stopped += "; " + slept_note(slept, first_sleep)
         output = out_path.read_text()
         log.write(output)
     lines = [line.strip() for line in output.splitlines() if line.strip()]

@@ -139,18 +139,17 @@ def append_ledger(session_id, mode, status, summary):
 
 
 def notify(title, body):
+    """Best effort: a notification that fails or hangs never stops the job that sent it."""
     herdr_socket = HOME / ".config" / "herdr" / "herdr.sock"
-    if herdr_socket.exists():
-        subprocess.run(
-            ["herdr", "notification", "show", title, "--body", body],
-            env=dict(os.environ, PATH=PATH_ENV),
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
-        )
     script = "display notification {} with title {}".format(json.dumps(body), json.dumps(title))
-    subprocess.run(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    commands = [["osascript", "-e", script]]
+    if herdr_socket.exists():
+        commands.insert(0, ["herdr", "notification", "show", title, "--body", body])
+    for command in commands:
+        try:
+            subprocess.run(command, env=dict(os.environ, PATH=PATH_ENV), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def repo_heads():

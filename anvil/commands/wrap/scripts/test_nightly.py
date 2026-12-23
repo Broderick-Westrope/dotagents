@@ -48,7 +48,14 @@ class SleptNote(unittest.TestCase):
 
     def test_names_length_and_start(self):
         note = NIGHTLY["slept_note"](6 * 3600 + 41 * 60 + 5, at(2026, 12, 22, 23, 33))
-        self.assertTrue(note.startswith("the Mac slept 6h41m of it, from 23:33"), note)
+        self.assertEqual(note, "the Mac slept 6h41m during the run, from 23:33")
+
+
+class SleptDuring(unittest.TestCase):
+    def test_gap_boundaries(self):
+        slept_during = NIGHTLY["slept_during"]
+        for gap, want in ((60, 0.0), (179, 0.0), (180, 120), (959, 899)):
+            self.assertEqual(slept_during(1000.0, 1000.0 + gap), want, gap)
 
 
 class RunCost(unittest.TestCase):
