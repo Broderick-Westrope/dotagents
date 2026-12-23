@@ -143,7 +143,7 @@ def notify(title, body):
     herdr_socket = HOME / ".config" / "herdr" / "herdr.sock"
     script = "display notification {} with title {}".format(json.dumps(body), json.dumps(title))
     commands = [["osascript", "-e", script]]
-    if herdr_socket.exists():
+    if os.path.exists(herdr_socket):
         commands.insert(0, ["herdr", "notification", "show", title, "--body", body])
     for command in commands:
         try:

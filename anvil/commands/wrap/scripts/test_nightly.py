@@ -3,6 +3,7 @@
 import os
 import runpy
 import sqlite3
+import subprocess
 import time
 import unittest
 
@@ -56,6 +57,27 @@ class SleptDuring(unittest.TestCase):
         slept_during = NIGHTLY["slept_during"]
         for gap, want in ((60, 0.0), (179, 0.0), (180, 120), (959, 899)):
             self.assertEqual(slept_during(1000.0, 1000.0 + gap), want, gap)
+
+
+class Notify(unittest.TestCase):
+    def test_failing_notifier_never_raises(self):
+        hublib = NIGHTLY["hublib"]
+        original = hublib.subprocess.run
+        tried = []
+
+        def failing(command, **kwargs):
+            tried.append(command[0])
+            raise subprocess.TimeoutExpired(command, 10) if command[0] == "herdr" else FileNotFoundError(command[0])
+
+        hublib.subprocess.run = failing
+        original_exists = hublib.os.path.exists
+        hublib.os.path.exists = lambda path: True
+        try:
+            hublib.notify("title", "body")
+        finally:
+            hublib.subprocess.run = original
+            hublib.os.path.exists = original_exists
+        self.assertEqual(tried, ["herdr", "osascript"])
 
 
 class RunCost(unittest.TestCase):

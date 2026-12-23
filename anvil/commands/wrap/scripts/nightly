@@ -13,8 +13,9 @@ morning does nothing), only when commits can be signed and the toolchain and
 Anvil binary pass a preflight, one run at a time, and it stops the run once its
 sessions have spent SPEND_CAP dollars or at DEADLINE, whichever comes first.
 
-`caffeinate -i` keeps the Mac from idle sleep, but nothing an unentitled
-process can do stops sleep on lid close: a closed MacBook only gets dark-wake
+`caffeinate -i` keeps the Mac from idle sleep but not from sleep on lid close
+(powerd honours a lid-close assertion only from Apple-entitled processes, so
+`caffeinate -s` doesn't help either): a closed MacBook only gets dark-wake
 slices every ~15 minutes. So the run needs the lid open or an external
 display; the script says so when it starts and logs every sleep it notices.
 
