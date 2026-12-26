@@ -99,6 +99,19 @@ REAL_OAUTH_STDERR = (
 )
 
 
+class StopReason(unittest.TestCase):
+    def test_order_and_thresholds(self):
+        stop = NIGHTLY["stop_reason"]
+        self.assertEqual(stop(False, 10, 5.0, 150, 0, 100, 200, "nightly"), "", "on AC a low charge doesn't matter")
+        self.assertEqual(stop(True, 16, 5.0, 150, 0, 100, 200, "nightly"), "")
+        self.assertEqual(stop(True, 15, 5.0, 150, 0, 100, 200, "nightly"), "the Mac was unplugged and the battery fell to 15%")
+        self.assertEqual(stop(True, None, 5.0, 150, 0, 100, 200, "nightly"), "", "an unknown charge never stops the run")
+        self.assertEqual(stop(False, 100, 150.0, 150, 0, 100, 200, "nightly"), "spend cap $150 reached ($150.00)")
+        self.assertEqual(stop(False, 100, 5.0, 150, 5, 100, 200, "nightly"), "spend unreadable for 5 minutes, so the cap couldn't be enforced")
+        self.assertEqual(stop(False, 100, 5.0, 150, 0, 200, 200, "nightly"), "deadline 06:30 reached")
+        self.assertEqual(stop(False, 100, 0.5, 3, 0, 200, 200, "nightly-dry"), "time limit reached")
+
+
 class Unfinished(unittest.TestCase):
     def test_reasons(self):
         reason = NIGHTLY["unfinished_reason"]
@@ -115,8 +128,9 @@ class Unfinished(unittest.TestCase):
         self.assertEqual(closing_line("Recorded it.Nightly: merged #317 and #318; slice 2 half done."), "Nightly: merged #317 and #318; slice 2 half done.")
         self.assertEqual(closing_line("x\nNightly dry run: would take none"), "Nightly dry run: would take none")
         self.assertEqual(closing_line(""), "")
-        glued = "I'll end with a `Nightly:` line when done.Creating the report.Now record it in the topic.Cancelled with no further work"
-        self.assertFalse(closing_line(glued).startswith("Nightly:"), "an earlier mention followed by narration isn't the closing line")
+        quoted = "I'll end with a `Nightly:` line when done.Creating the report.Cancelled with no further work"
+        self.assertFalse(closing_line(quoted).startswith("Nightly:"), "a quoted mention isn't the closing line")
+        self.assertEqual(closing_line("Report updated.Nightly: merged #317 (fixes tea.Msg handling); #318 open."), "Nightly: merged #317 (fixes tea.Msg handling); #318 open.")
         self.assertFalse(closing_line("Nightly: " + "x" * 900).startswith("Nightly:"))
         self.assertNotEqual(NIGHTLY["unfinished_reason"](0, closing_line("Updated 2026-12-26 Nightly.md."), "", True), "")
 
@@ -170,14 +184,18 @@ class Reports(unittest.TestCase):
 
     def test_commit_failure_is_reported(self):
         self.report.write_text("x")
-        os.environ["GIT_CONFIG_GLOBAL"] = "/nonexistent"
-        os.environ["GIT_AUTHOR_NAME"] = ""
-        try:
-            failed = NIGHTLY["commit_report"](self.report.parent.parent / "reports" / "missing.md", "m")
-        finally:
-            os.environ["GIT_CONFIG_GLOBAL"] = self.env["GIT_CONFIG_GLOBAL"]
-            os.environ.pop("GIT_AUTHOR_NAME", None)
-        self.assertIn("exited", failed)
+        self.assertEqual(NIGHTLY["commit_report"](self.report, "first"), "")
+        failed = NIGHTLY["commit_report"](self.report, "nothing changed")
+        self.assertTrue(failed.startswith("`commit -q` exited 1"), failed)
+
+    def test_heading_after_blank_line_isnt_doubled(self):
+        self.report.write_text("\n# Nightly, 2026-12-26\n\n- done\n")
+        NIGHTLY["note_unfinished"](self.report, "r", 1, "", "")
+        self.assertEqual(self.report.read_text().count("# Nightly"), 1)
+
+    def test_orphan_marker_isnt_a_change(self):
+        self.report.write_text("# Nightly, 2026-12-26\n\n" + NIGHTLY["NOTE_OPEN"] + "\n- done\n")
+        self.assertFalse(NIGHTLY["drop_note"](self.report))
 
     def test_unreadable_commits_say_so(self):
         NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 0.0, "", None)

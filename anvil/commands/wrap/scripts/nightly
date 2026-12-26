@@ -21,9 +21,10 @@ display; the script says so when it starts and logs every sleep it notices.
 It doesn't start on battery or with a lid shut that would sleep the Mac, and
 stops the run while there's charge left if the Mac is unplugged during it.
 
-The run updates its report after each piece of work. Whenever it ends without
-one (stopped, failed, or quit early), this script writes the report itself:
-why the run ended, its last error and the topic's commits since the start.
+The run updates its report after each piece of work. Whenever it ends
+unfinished (stopped, failed, or quit early), this script puts a note under the
+report's heading saying why, with Anvil's last error, or writes the report
+itself with the topic's commits since the start when the run left none.
 
   nightly                run it (outside START_HOURS it logs and exits)
   nightly --dry-run      check everything, then run a short read-only session
@@ -250,6 +251,19 @@ def stop(process):
             continue
 
 
+def stop_reason(on_battery, charge, spent, cap, cost_failures, now, end_at, guard):
+    """Why the script should stop the run now, or an empty string."""
+    if on_battery and charge is not None and charge <= LOW_BATTERY:
+        return "the Mac was unplugged and the battery fell to {}%".format(charge)
+    if spent >= cap:
+        return "spend cap ${:.0f} reached (${:.2f})".format(cap, spent)
+    if cost_failures >= COST_FAILURES_TO_STOP:
+        return "spend unreadable for {} minutes, so the cap couldn't be enforced".format(cost_failures * POLL_SECONDS // 60)
+    if now >= end_at:
+        return "deadline {:02d}:{:02d} reached".format(*DEADLINE) if guard == "nightly" else "time limit reached"
+    return ""
+
+
 def run(prompt, guard, cap, end_at, log_path):
     """Runs anvil until it exits, spends `cap` or reaches `end_at`. Returns (exit code, closing line, spent, stop reason, slept note, last error)."""
     command = ["anvil", "run", "--quiet", "--cwd", str(RUN_DIR), prompt]
@@ -291,18 +305,11 @@ def run(prompt, guard, cap, end_at, log_path):
                         on_battery, charge = power
                     log.write("{} spent ${:.2f}{}{}\n".format(
                         time.strftime("%H:%M:%S"), spent, "" if cost is not None else " (spend unreadable)",
-                        ", on battery at {}%".format(charge) if on_battery else ""))
+                        ", on battery at {}%".format("?" if charge is None else charge) if on_battery else ""))
                     log.flush()
                     if process.poll() is not None:
                         break
-                    if on_battery and charge is not None and charge <= LOW_BATTERY:
-                        stopped = "the Mac was unplugged and the battery fell to {}%".format(charge)
-                    elif spent >= cap:
-                        stopped = "spend cap ${:.0f} reached (${:.2f})".format(cap, spent)
-                    elif cost_failures >= COST_FAILURES_TO_STOP:
-                        stopped = "spend unreadable for {} minutes, so the cap couldn't be enforced".format(cost_failures * POLL_SECONDS // 60)
-                    elif time.time() >= end_at:
-                        stopped = "deadline {:02d}:{:02d} reached".format(*DEADLINE) if guard == "nightly" else "time limit reached"
+                    stopped = stop_reason(on_battery, charge, spent, cap, cost_failures, time.time(), end_at, guard)
                     if stopped:
                         log.write("{} stopping: {}\n".format(time.strftime("%H:%M:%S"), stopped))
                         log.flush()
@@ -328,13 +335,12 @@ CLOSING_MAX = 800
 
 
 def closing_line(output):
-    """The run's closing `Nightly:` or `Nightly dry run:` line, or else its last line. Quiet output glues each message's text onto the last ("done.Next step"), so the closing line needn't start a line, but it must end the output as one short message: a quoted mention, or one followed by more glued narration, doesn't count."""
+    """The run's closing `Nightly:` or `Nightly dry run:` line, or else its last line. Quiet output glues each message's text onto the last ("done.Next step"), so the closing line needn't start a line, but it must end the output and be short; a quoted `Nightly:` mention doesn't count."""
     tail = output.rstrip()
     found = [match for match in re.finditer(r"(?<!`)Nightly(?: dry run)?:", tail)]
     if found:
         closing = tail[found[-1].start():].strip()
-        glued = re.search(r"[.!?:][\"')`]?[A-Z]", closing[len("Nightly"):])
-        if "\n" not in closing and len(closing) <= CLOSING_MAX and not glued:
+        if "\n" not in closing and len(closing) <= CLOSING_MAX:
             return closing
     lines = [line.strip() for line in tail.splitlines() if line.strip()]
     return lines[-1][-CLOSING_MAX:] if lines else ""
@@ -367,7 +373,7 @@ def last_error(stderr_text):
                 block.append(line)
         if block:
             return " ".join(" ".join(block).split())[:500]
-    errors = [line for line in lines if re.search(r"error|failed|denied|unauthorized|canceled", line, re.IGNORECASE)]
+    errors = [line for line in lines if re.match(r"(error|panic|fatal)\b", line, re.IGNORECASE) or re.search(r"\bfailed:", line)]
     return errors[-1][:500] if errors else ""
 
 
@@ -404,7 +410,7 @@ def with_note(report, note):
     """The report's text with `note` as the only script note, just under its heading."""
     text = strip_note(report.read_text()) if report.exists() else ""
     block = "{}\n{}\n{}\n\n".format(NOTE_OPEN, note.strip(), NOTE_CLOSE)
-    heading, _, rest = text.partition("\n")
+    heading, _, rest = text.lstrip().partition("\n")
     if not heading.startswith("# "):
         heading, rest = "# Nightly, {}".format(report.stem.split(" ")[0]), text
     return heading + "\n\n" + block + rest.lstrip("\n")
@@ -451,9 +457,10 @@ def drop_note(report):
     if not report.exists():
         return False
     text = report.read_text()
-    if NOTE_OPEN not in text or not report_body(text):
+    cleaned = strip_note(text)
+    if cleaned == text or not report_body(text):
         return False
-    report.write_text(strip_note(text))
+    report.write_text(cleaned)
     return True
 
 
@@ -498,9 +505,18 @@ def main():
     def skip(reason, commit=True):
         log("{}; nothing run".format(reason))
         hublib.notify("Nightly run skipped", "{}. Log: {}".format(reason, log_path))
-        if args.dry_run or not note_skipped(report, reason):
+        if args.dry_run:
             return 1
-        failed = commit_report(report, "Nightly: run skipped ({})".format(reason)) if commit else "commits can't be signed"
+        try:
+            if not note_skipped(report, reason):
+                return 1
+        except (OSError, ValueError) as error:
+            log("couldn't write the skip report: {}".format(error))
+            return 1
+        if not commit:
+            log("left the skip report uncommitted, since commits can't be signed")
+            return 1
+        failed = commit_report(report, "Nightly: run skipped ({})".format(reason))
         if failed:
             log("left the skip report uncommitted: {}".format(failed))
         return 1
@@ -523,8 +539,12 @@ def main():
     started = time.time()
     before = report.stat().st_mtime if report.exists() else None
     def record(reason, spent, error):
-        note_unfinished(report, reason, spent, error, commits_since(PROCEDURE.parent, started))
         hublib.notify("Nightly run unfinished", "{}. Report: {}. Log: {}".format(reason, report.name, log_path))
+        try:
+            note_unfinished(report, reason, spent, error, commits_since(PROCEDURE.parent, started))
+        except (OSError, ValueError) as note_error:
+            log("couldn't write the report: {}".format(note_error))
+            return
         failed = commit_report(report, "Nightly: run unfinished ({})".format(reason))
         if failed:
             log("left the report uncommitted: {}".format(failed))
@@ -536,10 +556,7 @@ def main():
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
             reason = "the nightly script itself was stopped ({})".format(str(exc) or type(exc).__name__)
             log(reason)
-            try:
-                record(reason, run_cost(started) or 0.0, "")
-            except Exception as note_error:
-                log("couldn't write the report: {}".format(note_error))
+            record(reason, run_cost(started) or 0.0, "")
         raise
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     log("exit {}, spent ${:.2f}{}{}: {}".format(code, spent, ", " + stopped if stopped else "", ", " + slept if slept else "", last))
