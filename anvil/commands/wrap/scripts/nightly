@@ -18,6 +18,12 @@ sessions have spent SPEND_CAP dollars or at DEADLINE, whichever comes first.
 `caffeinate -s` doesn't help either): a closed MacBook only gets dark-wake
 slices every ~15 minutes. So the run needs the lid open or an external
 display; the script says so when it starts and logs every sleep it notices.
+It doesn't start on battery or with a lid shut that would sleep the Mac, and
+stops the run while there's charge left if the Mac is unplugged during it.
+
+The run updates its report after each piece of work. Whenever it ends without
+one (stopped, failed, or quit early), this script writes the report itself:
+why the run ended, its last error and the topic's commits since the start.
 
   nightly                run it (outside START_HOURS it logs and exits)
   nightly --dry-run      check everything, then run a short read-only session
@@ -51,6 +57,7 @@ DRY_TIMEOUT = 900
 POLL_SECONDS = 60
 SLEEP_GAP = 3 * POLL_SECONDS
 COST_FAILURES_TO_STOP = 5
+LOW_BATTERY = 15
 ANVIL_REPO = hublib.HOME / "dev" / "helse" / "anvil"
 DENY_RULES_COMMIT = "5d7cf62ad"
 ANVIL_CONFIG = hublib.HOME / ".config" / "anvil" / "anvil.json"
@@ -60,8 +67,9 @@ PATH_ENV = ":".join([str(GOBIN), str(hublib.HOME / ".local" / "share" / "mise" /
 
 PROMPT = (
     "This is Brodie's unattended nightly tooling run; he's asleep and nobody answers questions during it. "
-    "It's {now}. Follow the procedure in {procedure}. Write the morning report to {report}. "
+    "It's {now}. Follow the procedure in {procedure}. Write the morning report to {report}: create it before starting work and update it after each piece of work, so a run stopped early still leaves what it finished. "
     "This run is stopped once it has spent ${cap:.0f} or at {deadline}, so finish and record each piece of work before starting the next. "
+    "A tool call refused by a permission rule or the guard is never a reason to end the run: skip that step, note it in the report, and carry on. "
     "End with one line starting `Nightly:`."
 )
 
@@ -157,6 +165,35 @@ def preflight_checks(env):
     return guard_problem(env)
 
 
+def power_state(pmset_batt):
+    """(on battery, charge percent or None) from `pmset -g batt` output."""
+    on_battery = "'Battery Power'" in pmset_batt
+    match = re.search(r"(\d+)%", pmset_batt)
+    return on_battery, int(match.group(1)) if match else None
+
+
+def lid_sleeps(ioreg_text):
+    """True when the lid is shut and that sleeps the Mac (no external display holding it awake)."""
+    return '"AppleClamshellState" = Yes' in ioreg_text and '"AppleClamshellCausesSleep" = Yes' in ioreg_text
+
+
+def read_command(command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=30, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def power_problem():
+    """Why the Mac would sleep or die during the run (on battery, lid shut), or an empty string. A probe that fails reads as no problem."""
+    on_battery, charge = power_state(read_command(["pmset", "-g", "batt"]))
+    if on_battery:
+        return "the Mac is on battery ({}%); plug it in".format(charge if charge is not None else "?")
+    if lid_sleeps(read_command(["ioreg", "-r", "-k", "AppleClamshellState", "-d", "4"])):
+        return "the lid is closed, which sleeps the Mac; leave it open or use an external display"
+    return ""
+
+
 def run_cost(started):
     """Dollars spent so far by the run's session and every session under it, by the run's working directory; None when the database can't be read or holds no session for the run yet."""
     try:
@@ -213,6 +250,7 @@ def run(prompt, guard, cap, end_at, log_path):
     stopped = ""
     spent, cost_failures = 0.0, 0
     slept, first_sleep = 0.0, None
+    was_on_battery = False
     with open(log_path, "a") as log:
         log.write("\n=== {} anvil run (guard {}, cap ${:.0f})\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), guard, cap))
         log.flush()
@@ -240,10 +278,16 @@ def run(prompt, guard, cap, end_at, log_path):
                     else:
                         spent, cost_failures = cost, 0
                     log.write("{} spent ${:.2f}{}\n".format(time.strftime("%H:%M:%S"), spent, "" if cost is not None else " (spend unreadable)"))
+                    on_battery, charge = power_state(read_command(["pmset", "-g", "batt"]))
+                    if on_battery != was_on_battery:
+                        log.write("{} {}\n".format(time.strftime("%H:%M:%S"), "on battery ({}%)".format(charge) if on_battery else "back on AC power"))
+                        was_on_battery = on_battery
                     log.flush()
                     if process.poll() is not None:
                         break
-                    if spent >= cap:
+                    if on_battery and charge is not None and charge <= LOW_BATTERY:
+                        stopped = "the Mac was unplugged and the battery fell to {}%".format(charge)
+                    elif spent >= cap:
                         stopped = "spend cap ${:.0f} reached (${:.2f})".format(cap, spent)
                     elif cost_failures >= COST_FAILURES_TO_STOP:
                         stopped = "spend unreadable for {} minutes, so the cap couldn't be enforced".format(cost_failures * POLL_SECONDS // 60)
@@ -270,18 +314,48 @@ def run(prompt, guard, cap, end_at, log_path):
     return process.returncode, last, spent if final is None else final, stopped
 
 
-def note_stop(report, reason, spent):
-    """Puts a stopped run's reason at the top of its report, so the morning read says the run didn't finish."""
-    line = "**Run stopped by the nightly script: {}; spent about ${:.0f}.** What follows may be partial; check open PRs and worktrees.\n\n".format(reason, spent)
+def unfinished_reason(code, last, stopped, report_exists):
+    """Why the run ended without finishing its report, or an empty string when it finished properly."""
+    if stopped:
+        return "stopped by the nightly script: " + stopped
+    if code != 0:
+        return "the run failed (exit {})".format(code)
+    if not report_exists:
+        return "the run ended early without writing its report"
+    if not last.startswith("Nightly"):
+        return "the run ended early, without its closing `Nightly:` line"
+    return ""
+
+
+def last_error(log_text):
+    """The last line Anvil wrote to stderr that names an error, skipping the script's own timestamped lines."""
+    own = re.compile(r"^(\d{4}-\d\d-\d\d )?\d\d:\d\d:\d\d ")
+    lines = [line.strip() for line in log_text.splitlines() if line.strip() and not own.match(line) and not line.startswith("===")]
+    errors = [line for line in lines if re.search(r"error|failed|denied|unauthorized|canceled", line, re.IGNORECASE) and line != "ERROR"]
+    return errors[-1][:400] if errors else ""
+
+
+def commits_since(topic, started):
+    result = subprocess.run(["git", "-C", str(topic), "log", "--since=@{}".format(int(started)), "--format=- %h %s"], capture_output=True, text=True, check=False)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def note_unfinished(report, reason, spent, error, commits):
+    """Puts why the run didn't finish at the top of its report, or writes the report when the run left none, and commits it."""
+    line = "**Run unfinished, {}; spent about ${:.0f}.** What follows may be partial; check open PRs and worktrees.\n\n".format(reason, spent)
     if report.exists():
         text = report.read_text()
         heading, _, rest = text.partition("\n")
         report.write_text(heading + "\n\n" + line + rest.lstrip("\n") if heading.startswith("#") else line + text)
     else:
-        report.write_text("# Nightly, {}\n\n{}The run wrote no report.\n".format(report.stem.split(" ")[0], line))
+        body = ["# Nightly, {}\n\n{}The run wrote no report.\n".format(report.stem.split(" ")[0], line)]
+        if error:
+            body.append("\nLast error: {}\n".format(error))
+        body.append("\nCommits in this topic during the run:\n\n{}\n".format(commits) if commits else "\nNo commits in this topic during the run.\n")
+        report.write_text("".join(body))
     topic = str(report.parent.parent)
     subprocess.run(["git", "-C", topic, "add", str(report)], capture_output=True, check=False)
-    subprocess.run(["git", "-C", topic, "commit", "-q", "-m", "Nightly: run stopped ({})".format(reason), "--", str(report)], capture_output=True, check=False)
+    subprocess.run(["git", "-C", topic, "commit", "-q", "-m", "Nightly: run unfinished ({})".format(reason), "--", str(report)], capture_output=True, check=False)
 
 
 def main():
@@ -326,6 +400,13 @@ def main():
         log("can't sign commits; nothing run")
         hublib.notify("Nightly run skipped", "Commits can't be signed. Log: {}".format(log_path))
         return 1
+    power = power_problem()
+    if power and not args.dry_run:
+        log("{}; nothing run".format(power))
+        hublib.notify("Nightly run skipped", power)
+        return 1
+    if power:
+        log("a real run would skip: {}".format(power))
     problem = preflight(run_env(guard))
     if problem:
         log("preflight failed: {}; nothing run".format(problem))
@@ -334,13 +415,19 @@ def main():
 
     if not args.dry_run:
         hublib.notify("Nightly run started", "Leave the lid open until it finishes (by {:02d}:{:02d}); a closed lid sleeps the Mac.".format(*DEADLINE))
+    log_start = log_path.stat().st_size if log_path.exists() else 0
+    started = time.time()
     code, last, spent, stopped = run(prompt, guard, cap, end_at, log_path)
     log("exit {}, spent ${:.2f}{}: {}".format(code, spent, ", " + stopped if stopped else "", last))
     if args.dry_run:
         return 0 if code == 0 and last.startswith("Nightly dry run") else 1
-    if stopped:
-        note_stop(report, stopped, spent)
-        hublib.notify("Nightly run stopped", "{}. Report: {}".format(stopped, report.name))
+    reason = unfinished_reason(code, last, stopped, report.exists())
+    if reason:
+        with log_path.open() as handle:
+            handle.seek(log_start)
+            error = last_error(handle.read())
+        note_unfinished(report, reason, spent, error, commits_since(PROCEDURE.parent, started))
+        hublib.notify("Nightly run unfinished", "{}. Report: {}".format(reason, report.name))
         return 1
     hublib.notify("Nightly run done" if code == 0 else "Nightly run failed", last or "Exit {}. Log: {}".format(code, log_path))
     return 0 if code == 0 else 1

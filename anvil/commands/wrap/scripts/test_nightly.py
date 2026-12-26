@@ -59,6 +59,67 @@ class SleptDuring(unittest.TestCase):
             self.assertEqual(slept_during(1000.0, 1000.0 + gap), want, gap)
 
 
+class Power(unittest.TestCase):
+    def test_battery_and_charge(self):
+        power_state = NIGHTLY["power_state"]
+        self.assertEqual(power_state("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t69%; discharging; 3:10 remaining present: true"), (True, 69))
+        self.assertEqual(power_state("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true"), (False, 100))
+        self.assertEqual(power_state(""), (False, None))
+
+    def test_lid(self):
+        lid_sleeps = NIGHTLY["lid_sleeps"]
+        self.assertTrue(lid_sleeps('  |   "AppleClamshellCausesSleep" = Yes\n  |   "AppleClamshellState" = Yes'))
+        self.assertFalse(lid_sleeps('  |   "AppleClamshellCausesSleep" = Yes\n  |   "AppleClamshellState" = No'))
+        self.assertFalse(lid_sleeps('  |   "AppleClamshellCausesSleep" = No\n  |   "AppleClamshellState" = Yes'), "an external display keeps a shut Mac awake")
+        self.assertFalse(lid_sleeps(""))
+
+
+class Unfinished(unittest.TestCase):
+    def test_reasons(self):
+        reason = NIGHTLY["unfinished_reason"]
+        self.assertEqual(reason(0, "Nightly: merged two PRs", "", True), "")
+        self.assertEqual(reason(1, "", "deadline 06:30 reached", True), "stopped by the nightly script: deadline 06:30 reached")
+        self.assertEqual(reason(1, "", "", False), "the run failed (exit 1)")
+        self.assertEqual(reason(0, "Third review pass.", "", False), "the run ended early without writing its report")
+        self.assertEqual(reason(0, "Third review pass.", "", True), "the run ended early, without its closing `Nightly:` line")
+
+    def test_last_error_skips_own_lines(self):
+        log = (
+            "\n=== 2026-12-24 23:25:44 anvil run (guard nightly, cap $150)\n"
+            "01:03:44 the Mac was asleep for about 96 minutes\n01:03:44 spent $0.21\n"
+            "   ERROR  \n  Agent processing failed: 401 Unauthorized OAuth access token has expired.\n"
+            "01:19:39 spent $0.21\n"
+        )
+        self.assertEqual(NIGHTLY["last_error"](log), "Agent processing failed: 401 Unauthorized OAuth access token has expired.")
+        self.assertEqual(NIGHTLY["last_error"]("01:00:00 spent $1.00\n"), "")
+
+    def test_note_writes_report_with_commits(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as topic:
+            subprocess.run(["git", "init", "-q", topic], check=True)
+            (Path(topic) / "reports").mkdir()
+            report = Path(topic) / "reports" / "2026-12-24 Nightly.md"
+            NIGHTLY["note_unfinished"](report, "the run failed (exit 1)", 0.21, "OAuth expired", "- abc123 T88: landed")
+            text = report.read_text()
+            self.assertIn("**Run unfinished, the run failed (exit 1); spent about $0.**", text)
+            self.assertIn("Last error: OAuth expired", text)
+            self.assertIn("- abc123 T88: landed", text)
+
+    def test_note_heads_an_existing_report(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as topic:
+            (Path(topic) / "reports").mkdir()
+            report = Path(topic) / "reports" / "2026-12-26 Nightly.md"
+            report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+            NIGHTLY["note_unfinished"](report, "stopped by the nightly script: deadline 06:30 reached", 67.4, "", "")
+            lines = report.read_text().splitlines()
+            self.assertEqual(lines[0], "# Nightly, 2026-12-26")
+            self.assertTrue(lines[2].startswith("**Run unfinished, stopped by the nightly script"))
+            self.assertIn("- **Changed:** anvil#317", lines)
+
+
 class Notify(unittest.TestCase):
     def test_failing_notifier_never_raises(self):
         hublib = NIGHTLY["hublib"]
