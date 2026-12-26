@@ -335,9 +335,9 @@ CLOSING_MAX = 800
 
 
 def closing_line(output):
-    """The run's closing `Nightly:` or `Nightly dry run:` line, or else its last line. Quiet output glues each message's text onto the last ("done.Next step"), so the closing line needn't start a line, but it must end the output and be short; a quoted `Nightly:` mention doesn't count."""
+    """The run's closing `Nightly:` or `Nightly dry run:` line, or else its last line. Quiet output glues each message's text onto the last ("done.Next step"), so the closing line needn't start a line, but it must start a message (the output's start, or after a line break or a sentence's end), end the output and be short; a mention inside a sentence or quotes doesn't count."""
     tail = output.rstrip()
-    found = [match for match in re.finditer(r"(?<!`)Nightly(?: dry run)?:", tail)]
+    found = [match for match in re.finditer(r"Nightly(?: dry run)?:", tail) if tail[:match.start()].rstrip(" ")[-1:] in ("", "\n", ".", "!", "?", ")")]
     if found:
         closing = tail[found[-1].start():].strip()
         if "\n" not in closing and len(closing) <= CLOSING_MAX:
@@ -567,7 +567,12 @@ def main():
     if reason:
         record(reason + ("; " + slept if slept else ""), spent, "" if stopped else error)
         return 1
-    if drop_note(report):
+    try:
+        dropped = drop_note(report)
+    except (OSError, ValueError) as error:
+        log("couldn't drop the earlier note from the report: {}".format(error))
+        dropped = False
+    if dropped:
         failed = commit_report(report, "Nightly: drop an earlier attempt's note")
         if failed:
             log("left the report uncommitted: {}".format(failed))

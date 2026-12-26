@@ -130,6 +130,9 @@ class Unfinished(unittest.TestCase):
         self.assertEqual(closing_line(""), "")
         quoted = "I'll end with a `Nightly:` line when done.Creating the report.Cancelled with no further work"
         self.assertFalse(closing_line(quoted).startswith("Nightly:"), "a quoted mention isn't the closing line")
+        for mention in ('I will end with a "Nightly:" line.Creating the report.Cancelled with no further work', "Plan: finish with Nightly: when done.Creating the report.Cancelled"):
+            self.assertFalse(closing_line(mention).startswith("Nightly:"), mention)
+        self.assertEqual(closing_line("Merged #318 (State split). Nightly: two merged."), "Nightly: two merged.")
         self.assertEqual(closing_line("Report updated.Nightly: merged #317 (fixes tea.Msg handling); #318 open."), "Nightly: merged #317 (fixes tea.Msg handling); #318 open.")
         self.assertFalse(closing_line("Nightly: " + "x" * 900).startswith("Nightly:"))
         self.assertNotEqual(NIGHTLY["unfinished_reason"](0, closing_line("Updated 2026-12-26 Nightly.md."), "", True), "")
