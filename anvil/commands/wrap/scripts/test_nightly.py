@@ -82,7 +82,7 @@ class Power(unittest.TestCase):
 
         NIGHTLY["power_problem"].__globals__["subprocess"].run = broken
         try:
-            self.assertEqual(NIGHTLY["power_problem"](), "")
+            self.assertEqual(NIGHTLY["power_problem"](), ("", "battery, lid"))
         finally:
             NIGHTLY["power_problem"].__globals__["subprocess"].run = original
 
@@ -115,6 +115,9 @@ class Unfinished(unittest.TestCase):
         self.assertEqual(closing_line("Recorded it.Nightly: merged #317 and #318; slice 2 half done."), "Nightly: merged #317 and #318; slice 2 half done.")
         self.assertEqual(closing_line("x\nNightly dry run: would take none"), "Nightly dry run: would take none")
         self.assertEqual(closing_line(""), "")
+        glued = "I'll end with a `Nightly:` line when done.Creating the report.Now record it in the topic.Cancelled with no further work"
+        self.assertFalse(closing_line(glued).startswith("Nightly:"), "an earlier mention followed by narration isn't the closing line")
+        self.assertFalse(closing_line("Nightly: " + "x" * 900).startswith("Nightly:"))
         self.assertNotEqual(NIGHTLY["unfinished_reason"](0, closing_line("Updated 2026-12-26 Nightly.md."), "", True), "")
 
     def test_last_error_joins_the_wrapped_banner(self):
@@ -152,53 +155,72 @@ class Reports(unittest.TestCase):
                 os.environ[name] = value
         self.tmp.cleanup()
 
-    def log(self):
-        return subprocess.run(["git", "-C", str(self.topic), "log", "--format=%s"], capture_output=True, text=True).stdout.splitlines()
+    def agent_report(self):
+        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
 
     def test_stub_with_error_and_commits(self):
         NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 0.21, "OAuth expired", "- abc123 T88: landed")
         text = self.report.read_text()
+        self.assertTrue(text.startswith("# Nightly, 2026-12-26\n\n" + NIGHTLY["NOTE_OPEN"]))
         self.assertIn("**Run unfinished, the run failed (exit 1); spent about $0.** What follows may be partial; check open PRs and worktrees. Last error: OAuth expired", text)
         self.assertIn("- abc123 T88: landed", text)
-        self.assertEqual(self.log(), ["Nightly: run unfinished (the run failed (exit 1))"])
+        self.assertEqual(NIGHTLY["commit_report"](self.report, "Nightly: run unfinished"), "")
+        log = subprocess.run(["git", "-C", str(self.topic), "log", "--format=%s"], capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual(log, ["Nightly: run unfinished"])
+
+    def test_commit_failure_is_reported(self):
+        self.report.write_text("x")
+        os.environ["GIT_CONFIG_GLOBAL"] = "/nonexistent"
+        os.environ["GIT_AUTHOR_NAME"] = ""
+        try:
+            failed = NIGHTLY["commit_report"](self.report.parent.parent / "reports" / "missing.md", "m")
+        finally:
+            os.environ["GIT_CONFIG_GLOBAL"] = self.env["GIT_CONFIG_GLOBAL"]
+            os.environ.pop("GIT_AUTHOR_NAME", None)
+        self.assertIn("exited", failed)
 
     def test_unreadable_commits_say_so(self):
         NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 0.0, "", None)
         self.assertIn("Couldn't read the topic's git log", self.report.read_text())
 
-    def test_heads_the_runs_own_report_with_its_error(self):
-        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+    def test_heads_the_runs_own_report(self):
+        self.agent_report()
         NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 67.4, "401", "")
-        lines = self.report.read_text().splitlines()
-        self.assertEqual(lines[0], "# Nightly, 2026-12-26")
-        self.assertTrue(lines[2].startswith("**Run unfinished, the run failed (exit 1)") and lines[2].endswith("Last error: 401"))
-        self.assertIn("- **Changed:** anvil#317", lines)
+        text = self.report.read_text()
+        self.assertTrue(text.startswith("# Nightly, 2026-12-26\n\n" + NIGHTLY["NOTE_OPEN"] + "\n**Run unfinished, the run failed (exit 1)"))
+        self.assertIn("Last error: 401", text)
+        self.assertNotIn(NIGHTLY["STUB_LINE"], text)
+        self.assertTrue(text.endswith("- **Changed:** anvil#317\n"))
 
     def test_second_attempt_replaces_not_stacks(self):
-        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+        self.agent_report()
         NIGHTLY["note_unfinished"](self.report, "first", 1, "", "")
         NIGHTLY["note_unfinished"](self.report, "second", 2, "", "")
         text = self.report.read_text()
         self.assertEqual(text.count("**Run unfinished"), 1)
         self.assertIn("**Run unfinished, second;", text)
 
-    def test_stub_replaced_by_later_stub(self):
+    def test_agent_edits_an_earlier_stub_in_place(self):
         NIGHTLY["note_unfinished"](self.report, "first", 1, "", "")
+        self.report.write_text(self.report.read_text() + "\n- **Changed:** anvil#1\n")
         NIGHTLY["note_unfinished"](self.report, "second", 2, "", "")
         text = self.report.read_text()
-        self.assertEqual(text.count(NIGHTLY["STUB_LINE"]), 1)
+        self.assertIn("- **Changed:** anvil#1", text, "the agent's work survives")
+        self.assertNotIn(NIGHTLY["STUB_LINE"], text)
         self.assertNotIn("first", text)
 
-    def test_finished_run_drops_old_header(self):
-        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
-        NIGHTLY["note_unfinished"](self.report, "first", 1, "", "")
-        NIGHTLY["strip_unfinished_header"](self.report)
+    def test_finished_run_drops_old_note(self):
+        NIGHTLY["note_skipped"](self.report, "preflight failed: x")
+        self.report.write_text(self.report.read_text() + "- **Changed:** anvil#317\n")
+        self.assertTrue(NIGHTLY["drop_note"](self.report))
         self.assertEqual(self.report.read_text(), "# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+        self.assertFalse(NIGHTLY["drop_note"](self.report))
 
     def test_skip_note(self):
-        NIGHTLY["note_skipped"](self.report, "the Mac is on battery (69%); plug it in")
+        self.assertTrue(NIGHTLY["note_skipped"](self.report, "the Mac is on battery (69%); plug it in"))
         self.assertIn("**Run skipped: the Mac is on battery (69%); plug it in.**", self.report.read_text())
-        self.assertEqual(self.log(), ["Nightly: run skipped (the Mac is on battery (69%); plug it in)"])
+        self.agent_report()
+        self.assertFalse(NIGHTLY["note_skipped"](self.report, "again"), "a report the run wrote is left alone")
 
 
 class Notify(unittest.TestCase):
