@@ -64,7 +64,8 @@ class Power(unittest.TestCase):
         power_state = NIGHTLY["power_state"]
         self.assertEqual(power_state("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t69%; discharging; 3:10 remaining present: true"), (True, 69))
         self.assertEqual(power_state("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true"), (False, 100))
-        self.assertEqual(power_state(""), (False, None))
+        self.assertIsNone(power_state(None), "a failed probe keeps the last known state")
+        self.assertIsNone(power_state(""))
 
     def test_lid(self):
         lid_sleeps = NIGHTLY["lid_sleeps"]
@@ -72,6 +73,30 @@ class Power(unittest.TestCase):
         self.assertFalse(lid_sleeps('  |   "AppleClamshellCausesSleep" = Yes\n  |   "AppleClamshellState" = No'))
         self.assertFalse(lid_sleeps('  |   "AppleClamshellCausesSleep" = No\n  |   "AppleClamshellState" = Yes'), "an external display keeps a shut Mac awake")
         self.assertFalse(lid_sleeps(""))
+
+    def test_failed_probes_never_block(self):
+        original = NIGHTLY["power_problem"].__globals__["subprocess"].run
+
+        def broken(command, **kwargs):
+            raise subprocess.TimeoutExpired(command, 30) if command[0] == "pmset" else OSError(command[0])
+
+        NIGHTLY["power_problem"].__globals__["subprocess"].run = broken
+        try:
+            self.assertEqual(NIGHTLY["power_problem"](), "")
+        finally:
+            NIGHTLY["power_problem"].__globals__["subprocess"].run = original
+
+
+REAL_OAUTH_STDERR = (
+    "\n=== 2026-12-24 23:25:44 anvil run (guard nightly, cap $150)\n"
+    "01:03:44 the Mac was asleep for about 96 minutes\n01:03:44 spent $0.21\n"
+    "          \n   ERROR  \n          \n"
+    "  Agent processing failed: failed to start agent processing stream: retry error: unauthorized: POST                   \n"
+    '  "https://api.anthropic.com/v1/messages": 401 Unauthorized (Request-ID: req_011CiLbfjwXmvEi3ebxkciuQ)                \n'
+    '  {"type":"error","error":{"type":"authentication_error","message":"OAuth access token has expired. Re-authenticate to\n'
+    '  continue."},"request_id":"req_011CiLbfjwXmvEi3ebxkciuQ"}.                                                           \n'
+    "\n01:19:39 the Mac was asleep for about 14 minutes\n01:19:39 spent $0.21\n"
+)
 
 
 class Unfinished(unittest.TestCase):
@@ -83,41 +108,97 @@ class Unfinished(unittest.TestCase):
         self.assertEqual(reason(0, "Third review pass.", "", False), "the run ended early without writing its report")
         self.assertEqual(reason(0, "Third review pass.", "", True), "the run ended early, without its closing `Nightly:` line")
 
-    def test_last_error_skips_own_lines(self):
-        log = (
-            "\n=== 2026-12-24 23:25:44 anvil run (guard nightly, cap $150)\n"
-            "01:03:44 the Mac was asleep for about 96 minutes\n01:03:44 spent $0.21\n"
-            "   ERROR  \n  Agent processing failed: 401 Unauthorized OAuth access token has expired.\n"
-            "01:19:39 spent $0.21\n"
+    def test_closing_line(self):
+        closing_line = NIGHTLY["closing_line"]
+        self.assertEqual(closing_line("Wrote the report to /t/reports/2026-12-26 Nightly.md but was denied."), "Wrote the report to /t/reports/2026-12-26 Nightly.md but was denied.")
+        self.assertEqual(closing_line("See the Nightly procedure.Third review pass."), "See the Nightly procedure.Third review pass.")
+        self.assertEqual(closing_line("Recorded it.Nightly: merged #317 and #318; slice 2 half done."), "Nightly: merged #317 and #318; slice 2 half done.")
+        self.assertEqual(closing_line("x\nNightly dry run: would take none"), "Nightly dry run: would take none")
+        self.assertEqual(closing_line(""), "")
+        self.assertNotEqual(NIGHTLY["unfinished_reason"](0, closing_line("Updated 2026-12-26 Nightly.md."), "", True), "")
+
+    def test_last_error_joins_the_wrapped_banner(self):
+        self.assertEqual(
+            NIGHTLY["last_error"](REAL_OAUTH_STDERR),
+            'Agent processing failed: failed to start agent processing stream: retry error: unauthorized: POST '
+            '"https://api.anthropic.com/v1/messages": 401 Unauthorized (Request-ID: req_011CiLbfjwXmvEi3ebxkciuQ) '
+            '{"type":"error","error":{"type":"authentication_error","message":"OAuth access token has expired. Re-authenticate to '
+            'continue."},"request_id":"req_011CiLbfjwXmvEi3ebxkciuQ"}.',
         )
-        self.assertEqual(NIGHTLY["last_error"](log), "Agent processing failed: 401 Unauthorized OAuth access token has expired.")
         self.assertEqual(NIGHTLY["last_error"]("01:00:00 spent $1.00\n"), "")
+        self.assertEqual(NIGHTLY["last_error"]("panic: tool failed\n01:00:00 spent $1.00\n"), "panic: tool failed")
 
-    def test_note_writes_report_with_commits(self):
+
+class Reports(unittest.TestCase):
+    def setUp(self):
         import tempfile
         from pathlib import Path
-        with tempfile.TemporaryDirectory() as topic:
-            subprocess.run(["git", "init", "-q", topic], check=True)
-            (Path(topic) / "reports").mkdir()
-            report = Path(topic) / "reports" / "2026-12-24 Nightly.md"
-            NIGHTLY["note_unfinished"](report, "the run failed (exit 1)", 0.21, "OAuth expired", "- abc123 T88: landed")
-            text = report.read_text()
-            self.assertIn("**Run unfinished, the run failed (exit 1); spent about $0.**", text)
-            self.assertIn("Last error: OAuth expired", text)
-            self.assertIn("- abc123 T88: landed", text)
+        self.tmp = tempfile.TemporaryDirectory()
+        topic = Path(self.tmp.name)
+        self.env = {"GIT_CONFIG_GLOBAL": str(topic / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1"}
+        (topic / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.com\n[commit]\n\tgpgsign = false\n")
+        self.old_env = {name: os.environ.get(name) for name in self.env}
+        os.environ.update(self.env)
+        subprocess.run(["git", "init", "-q", str(topic)], check=True)
+        (topic / "reports").mkdir()
+        self.topic = topic
+        self.report = topic / "reports" / "2026-12-26 Nightly.md"
 
-    def test_note_heads_an_existing_report(self):
-        import tempfile
-        from pathlib import Path
-        with tempfile.TemporaryDirectory() as topic:
-            (Path(topic) / "reports").mkdir()
-            report = Path(topic) / "reports" / "2026-12-26 Nightly.md"
-            report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
-            NIGHTLY["note_unfinished"](report, "stopped by the nightly script: deadline 06:30 reached", 67.4, "", "")
-            lines = report.read_text().splitlines()
-            self.assertEqual(lines[0], "# Nightly, 2026-12-26")
-            self.assertTrue(lines[2].startswith("**Run unfinished, stopped by the nightly script"))
-            self.assertIn("- **Changed:** anvil#317", lines)
+    def tearDown(self):
+        for name, value in self.old_env.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        self.tmp.cleanup()
+
+    def log(self):
+        return subprocess.run(["git", "-C", str(self.topic), "log", "--format=%s"], capture_output=True, text=True).stdout.splitlines()
+
+    def test_stub_with_error_and_commits(self):
+        NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 0.21, "OAuth expired", "- abc123 T88: landed")
+        text = self.report.read_text()
+        self.assertIn("**Run unfinished, the run failed (exit 1); spent about $0.** What follows may be partial; check open PRs and worktrees. Last error: OAuth expired", text)
+        self.assertIn("- abc123 T88: landed", text)
+        self.assertEqual(self.log(), ["Nightly: run unfinished (the run failed (exit 1))"])
+
+    def test_unreadable_commits_say_so(self):
+        NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 0.0, "", None)
+        self.assertIn("Couldn't read the topic's git log", self.report.read_text())
+
+    def test_heads_the_runs_own_report_with_its_error(self):
+        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+        NIGHTLY["note_unfinished"](self.report, "the run failed (exit 1)", 67.4, "401", "")
+        lines = self.report.read_text().splitlines()
+        self.assertEqual(lines[0], "# Nightly, 2026-12-26")
+        self.assertTrue(lines[2].startswith("**Run unfinished, the run failed (exit 1)") and lines[2].endswith("Last error: 401"))
+        self.assertIn("- **Changed:** anvil#317", lines)
+
+    def test_second_attempt_replaces_not_stacks(self):
+        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+        NIGHTLY["note_unfinished"](self.report, "first", 1, "", "")
+        NIGHTLY["note_unfinished"](self.report, "second", 2, "", "")
+        text = self.report.read_text()
+        self.assertEqual(text.count("**Run unfinished"), 1)
+        self.assertIn("**Run unfinished, second;", text)
+
+    def test_stub_replaced_by_later_stub(self):
+        NIGHTLY["note_unfinished"](self.report, "first", 1, "", "")
+        NIGHTLY["note_unfinished"](self.report, "second", 2, "", "")
+        text = self.report.read_text()
+        self.assertEqual(text.count(NIGHTLY["STUB_LINE"]), 1)
+        self.assertNotIn("first", text)
+
+    def test_finished_run_drops_old_header(self):
+        self.report.write_text("# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+        NIGHTLY["note_unfinished"](self.report, "first", 1, "", "")
+        NIGHTLY["strip_unfinished_header"](self.report)
+        self.assertEqual(self.report.read_text(), "# Nightly, 2026-12-26\n\n- **Changed:** anvil#317\n")
+
+    def test_skip_note(self):
+        NIGHTLY["note_skipped"](self.report, "the Mac is on battery (69%); plug it in")
+        self.assertIn("**Run skipped: the Mac is on battery (69%); plug it in.**", self.report.read_text())
+        self.assertEqual(self.log(), ["Nightly: run skipped (the Mac is on battery (69%); plug it in)"])
 
 
 class Notify(unittest.TestCase):
