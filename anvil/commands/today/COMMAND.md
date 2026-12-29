@@ -64,6 +64,8 @@ Done when every thread from step 2 sits in exactly one bucket, or in "safe to ig
 
 Size it to the mode: a full day gets up to three focus items, an afternoon one or two, a wrap-up only quick items. Each item is one line: what to do, why today, and its link (full PR or Linear URL). Group PRs when they share an action, but name what each PR changes alongside its link, so Brodie can understand the work without opening it. Split unrelated work into separate bullets.
 
+When the target day is a Monday, Unblock and nudge gets one line reminding him to back up Horme's D1 database, with the command: `cd ~/dev/helse/horme && npm run backup`. Horme's backups are manual and stay on this machine (`~/dev/topics/horme/deploy.md` § Backups and restore), so this weekly line is the only prompt to take one.
+
 ```
 **<target day>, <mode>.** <one sentence: the shape of the day>
 
